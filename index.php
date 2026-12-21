@@ -55,6 +55,10 @@ main{max-width:1280px;margin:16px auto;padding:0 16px 80px}
 #banner{display:none;max-width:1280px;margin:10px auto 0;padding:0 16px}#banner div{background:#fef3c7;color:#78350f;border:1px solid #fcd34d;border-radius:10px;padding:8px 12px;display:flex;gap:10px;align-items:center}
 #banner span{flex:1}
 .ng h4{margin:14px 0 4px;font-size:13px}.ng .ni{padding:6px 8px;border:1px solid var(--line);border-radius:8px;margin:4px 0;cursor:pointer;font-size:14px}.ng .ni:hover{border-color:var(--accent)}.ng small{color:var(--mute)}
+.sv{max-width:640px;margin:0 auto}.sv section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}.sv h2{margin:14px 0 0}.sv h3{margin:0 0 4px}
+.sv label{display:block;margin:12px 0 4px;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}.sv label.chkl{display:flex;gap:8px;align-items:center;text-transform:none;font-size:14px;color:var(--ink)}
+.sv input:not([type=checkbox]),.sv select{width:100%}.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.btnrow{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+#prayer{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}#prayer div{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}#prayer div.key{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}#prayer b{display:block;font-size:18px}#prayer small{color:var(--mute)}
 .hint{font-size:12px;color:var(--mute);margin-top:3px}.hint button{border:0;background:none;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;font-size:12px}
 .cron{font-family:ui-monospace,monospace;font-size:12px;word-break:break-all;background:var(--bg);padding:8px;border-radius:8px;user-select:all}
 .hasnote{font-size:12px;color:var(--mute)}
@@ -101,33 +105,41 @@ dialog input,dialog select{width:100%}
 <select id="ft"><option value="">All skills</option></select>
 <button id="sk">Skills</button>
 <button id="bell" class="bell" title="Deadlines">🔔<i id="bellN" style="display:none">0</i></button>
-<button id="em" title="Email digests">✉ Email</button>
 <button class="primary" id="add">+ Target</button>
-<button id="pw">Password</button>
+<button id="set">⚙ Settings</button>
 <a href="index.php?logout=1" style="color:var(--mute);font-size:13px">Log out</a>
 </div></header>
 <div id="banner"><div><span id="bannerT"></span><button id="bannerV">View</button><button id="bannerX">Dismiss</button></div></div>
-<main><div class="layout"><div><div class="summary" id="sum"></div><div class="tabs" id="tabs"></div><div id="tree"></div></div><aside id="panel"></aside></div></main>
-
-<dialog id="dPw"><form method="dialog" id="fPw"><b>Change password</b>
+<main id="settingsView" style="display:none"><div class="sv">
+<button id="setBack" type="button">← Back to targets</button>
+<h2>Settings</h2>
+<section><h3>Location &amp; prayer times</h3>
+<div class="hint">Fajr and Isha times decide when your morning and evening emails are sent.</div>
+<div class="g2"><div><label>City</label><input id="emC" placeholder="Karachi"></div><div><label>Country</label><input id="emK" placeholder="Pakistan"></div></div>
+<label>Calculation method</label><select id="emM"><option value="1">University of Islamic Sciences, Karachi</option><option value="2">ISNA (North America)</option><option value="3">Muslim World League</option><option value="4">Umm al-Qura, Makkah</option><option value="5">Egyptian General Authority</option><option value="15">Moonsighting Committee</option></select>
+<label>Time zone</label><input id="emT" placeholder="Asia/Karachi"><div class="hint">Filled in automatically when you change the city. Only edit if it is wrong.</div>
+<div class="btnrow"><button class="primary" id="locSave" type="button">Save &amp; show prayer times</button></div>
+<div id="locMsg" class="hint"></div>
+<div id="prayer"></div></section>
+<section><h3>Email</h3>
+<label>Send digests to</label><input type="email" id="emA" placeholder="you@example.com">
+<label class="chkl"><input type="checkbox" id="emF"> Morning email at Fajr (start of day)</label>
+<label class="chkl"><input type="checkbox" id="emI"> Evening email at Isha (end of day)</label>
+<div class="btnrow"><button class="primary" id="emOk" type="button">Save email settings</button><button id="emTest" type="button">Send test email</button></div>
+<div id="emMsg" class="hint"></div>
+<label>Cron job: add this once in your hosting panel and run it every 10 minutes</label>
+<div class="cron" id="emCron"></div></section>
+<section><h3>Account</h3>
 <label>Current password</label><input type="password" id="pwC" autocomplete="current-password">
 <label>New password (min 8 characters)</label><input type="password" id="pwN" autocomplete="new-password">
 <label>Repeat new password</label><input type="password" id="pwR" autocomplete="new-password">
-<div id="pwE" style="color:var(--blocked);font-size:13px;margin-top:6px"></div>
-<div class="dlgbtn"><button type="button" data-cancel>Cancel</button><button class="primary" id="pwOk" value="ok">Change</button></div></form></dialog>
+<div class="btnrow"><button class="primary" id="pwOk" type="button">Change password</button></div>
+<div id="pwE" class="hint"></div></section>
+</div></main>
+<main id="mainView"><div class="layout"><div><div class="summary" id="sum"></div><div class="tabs" id="tabs"></div><div id="tree"></div></div><aside id="panel"></aside></div></main>
+
 <dialog id="dNo"><b>Deadlines</b><div id="noList" class="ng"></div>
 <div class="dlgbtn"><button type="button" id="noPerm">Enable browser alerts</button><button type="button" data-cancel>Close</button></div></dialog>
-<dialog id="dEm"><form method="dialog" id="fEm"><b>Email digests</b>
-<div class="hint">A summary of overdue, due and in-progress targets is emailed after Fajr (start of day) and after Isha (end of day).</div>
-<label>Send to (email)</label><input type="email" id="emA" placeholder="you@example.com">
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>City</label><input id="emC"></div><div><label>Country</label><input id="emK"></div></div>
-<label>Time zone</label><input id="emT" placeholder="Asia/Karachi">
-<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="emF" style="width:auto"> Morning email at Fajr</label>
-<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="emI" style="width:auto"> Evening email at Isha</label>
-<div id="emMsg" class="hint"></div>
-<label>Cron job (set this up once in your hosting panel, run every 10 minutes)</label>
-<div class="cron" id="emCron"></div>
-<div class="dlgbtn"><button type="button" data-cancel>Close</button><button type="button" id="emTest">Send test email</button><button class="primary" id="emOk" value="ok">Save</button></div></form></dialog>
 <dialog id="dSk"><b>Skills / tools</b>
 <div style="color:var(--mute);font-size:13px;margin-top:4px">Rename, add or delete. Deleting removes the skill from every target.</div>
 <div id="skList"></div>
@@ -297,12 +309,11 @@ $('skAdd').onclick=addSk;$('skNew').onkeydown=e=>{if(e.key==='Enter'){e.preventD
 $('add').onclick=async()=>{const t=await ask('New target',1);if(t){data.items.push(mk(t));save();render()}};
 $('q').oninput=()=>render();
 document.querySelectorAll('dialog [data-cancel]').forEach(b=>b.onclick=()=>b.closest('dialog').close('cancel'));
-$('pw').onclick=()=>{$('pwC').value=$('pwN').value=$('pwR').value='';$('pwE').textContent='';$('dPw').showModal()};
-$('pwOk').onclick=async e=>{e.preventDefault();
+$('pwOk').onclick=async()=>{
   if($('pwN').value.length<8)return $('pwE').textContent='New password must be at least 8 characters.';
   if($('pwN').value!==$('pwR').value)return $('pwE').textContent='The new passwords do not match.';
   const r=await fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify({action:'password',current:$('pwC').value,new:$('pwN').value})});
-  if(r.ok){$('dPw').close();alert2('Password changed. Other devices will need to log in again.')}
+  if(r.ok){$('pwC').value=$('pwN').value=$('pwR').value='';$('pwE').textContent='Password changed. Other devices will need to log in again.'}
   else{const j=await r.json().catch(()=>({}));$('pwE').textContent=j.error==='wrong'?'Current password is wrong.':'Could not change the password.'}};
 // ---- deadline notifications
 function dueLists(){const L={over:[],today:[],soon:[]};const t=todayStr();(function w(a,p){a.forEach(n=>{const path=[...p,n.title];if(n.status!=='done'&&n.due){const d=dayDiff(t,n.due);const it={n,path:path.join(' › '),d};if(d<0)L.over.push(it);else if(d===0)L.today.push(it);else if(d<=2)L.soon.push(it)}w(n.kids,path)})})(data.items,[]);return L}
@@ -322,20 +333,32 @@ function checkAlerts(){const{L,c}=updateBell();if(!c)return;const key='tt-alert-
 $('bannerV').onclick=()=>{$('banner').style.display='none';drawNo();$('dNo').showModal()};
 $('bannerX').onclick=()=>{$('banner').style.display='none';try{localStorage.setItem('tt-alert-'+todayStr(),'1')}catch(e){}};
 // ---- email digest settings
-$('em').onclick=async()=>{$('emMsg').textContent='';
-  const s=await fetch('api.php?settings=1').then(r=>r.json()).catch(()=>null);if(!s){return alert2('Could not load settings.')}
-  $('emA').value=s.email||'';$('emC').value=s.city;$('emK').value=s.country;$('emT').value=s.tz;$('emF').checked=!!s.fajr;$('emI').checked=!!s.isha;
-  const u=new URL('digest.php',location.href);u.searchParams.set('key',s.key);
-  $('emCron').textContent='curl -s "'+u.href+'" >/dev/null';
-  $('dEm').showModal()};
-const emBody=()=>({email:$('emA').value.trim(),city:$('emC').value.trim(),country:$('emK').value.trim(),tz:$('emT').value.trim(),fajr:$('emF').checked,isha:$('emI').checked});
-async function emSave(){const r=await fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify({action:'settings_save',...emBody()})});
-  if(r.ok)return true;const j=await r.json().catch(()=>({}));$('emMsg').textContent=j.error==='email'?'That email address looks wrong.':j.error==='tz'?'Unknown time zone. Use a name like Asia/Karachi.':'Could not save.';return false}
-$('emOk').onclick=async e=>{e.preventDefault();if(await emSave()){$('dEm').close();alert2('Saved.')}};
-$('emTest').onclick=async()=>{$('emMsg').textContent='Saving and sending…';if(!await emSave())return;
+let setLoaded=null;
+async function showSettings(){
+  $('mainView').style.display='none';$('settingsView').style.display='';location.hash='settings';
+  const s=await fetch('api.php?settings=1').then(r=>r.json()).catch(()=>null);if(!s){$('locMsg').textContent='Could not load settings.';return}
+  setLoaded=s;$('emA').value=s.email||'';$('emC').value=s.city;$('emK').value=s.country;$('emT').value=s.tz;$('emM').value=String(s.method);$('emF').checked=!!s.fajr;$('emI').checked=!!s.isha;
+  const u=new URL('digest.php',location.href);u.searchParams.set('key',s.key);$('emCron').textContent='curl -s "'+u.href+'" >/dev/null';
+  $('locMsg').textContent='';$('emMsg').textContent='';$('pwE').textContent='';loadPrayer()}
+function hideSettings(){$('settingsView').style.display='none';$('mainView').style.display='';history.replaceState(null,'',location.pathname+location.search)}
+$('set').onclick=showSettings;$('setBack').onclick=hideSettings;
+async function loadPrayer(){const box=$('prayer');box.textContent='';
+  const r=await fetch('api.php?prayer=1');if(!r.ok){box.innerHTML='<div class="hint" style="grid-column:1/-1">Could not look up prayer times for this place. Check the city and country spelling.</div>';return false}
+  const j=await r.json();const names={Fajr:'Fajr',Sunrise:'Sunrise',Dhuhr:'Dhuhr',Asr:'Asr',Maghrib:'Maghrib',Isha:'Isha'};
+  Object.keys(names).forEach(k=>{const d=document.createElement('div');if(k==='Fajr'||k==='Isha')d.className='key';const sm=document.createElement('small');sm.textContent=names[k]+(k==='Fajr'?' · morning email':k==='Isha'?' · evening email':'');const b=document.createElement('b');b.textContent=j.timings[k];d.append(sm,b);box.append(d)});
+  const f=document.createElement('div');f.className='hint';f.style.cssText='grid-column:1/-1;border:0;text-align:left';f.textContent='Today in '+j.city+', '+j.country+' ('+j.tz+'), '+j.date;box.append(f);return true}
+const setBody=()=>({email:$('emA').value.trim(),city:$('emC').value.trim(),country:$('emK').value.trim(),tz:$('emT').value.trim(),method:+$('emM').value,fajr:$('emF').checked,isha:$('emI').checked,
+  placeChanged:!!setLoaded&&($('emC').value.trim()!==setLoaded.city||$('emK').value.trim()!==setLoaded.country||+$('emM').value!==+setLoaded.method)});
+async function setSave(msgEl){const body=setBody();const r=await fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify({action:'settings_save',...body})});
+  if(r.ok){const s=await fetch('api.php?settings=1').then(x=>x.json());setLoaded=s;$('emT').value=s.tz;return true}
+  const j=await r.json().catch(()=>({}));msgEl.textContent=j.error==='email'?'That email address looks wrong.':j.error==='tz'?'Unknown time zone. Use a name like Asia/Karachi.':j.error==='place'?'Could not find prayer times for that city and country. Check the spelling.':'Could not save.';return false}
+$('locSave').onclick=async()=>{$('locMsg').textContent='Saving…';if(await setSave($('locMsg'))){$('locMsg').textContent='Saved.';loadPrayer()}};
+$('emOk').onclick=async()=>{$('emMsg').textContent='Saving…';if(await setSave($('emMsg')))$('emMsg').textContent='Saved.'};
+$('emTest').onclick=async()=>{$('emMsg').textContent='Saving and sending…';if(!await setSave($('emMsg')))return;
   const r=await fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify({action:'test_mail'})});const j=await r.json().catch(()=>({}));
   $('emMsg').textContent=r.ok&&j.ok?'Test email sent. Check your inbox (and spam).':j.error==='noemail'?'Enter your email address first.':'The server could not send the email.'};
 
+if(location.hash==='#settings')showSettings();
 render();checkAlerts();setInterval(updateBell,60000);
 </script>
 </body>

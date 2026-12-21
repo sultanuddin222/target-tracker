@@ -75,19 +75,20 @@ function http_get($url){
   if(function_exists('curl_init')){$c=curl_init($url);curl_setopt_array($c,[CURLOPT_RETURNTRANSFER=>1,CURLOPT_TIMEOUT=>12,CURLOPT_FOLLOWLOCATION=>1]);$r=curl_exec($c);curl_close($c);if($r!==false)return $r;}
   $ctx=stream_context_create(['http'=>['timeout'=>12]]);return @file_get_contents($url,false,$ctx);
 }
-// Returns ['fajr'=>'HH:MM','isha'=>'HH:MM'] for the given date (Y-m-d) or null. Cached per day and city.
-function prayer_times($date,$s){
+// Fetches timings for a date (Y-m-d). Returns ['fajr','isha','all'=>[Fajr,Sunrise,Dhuhr,Asr,Maghrib,Isha],'tz'] or null. Cached per day and place.
+function prayer_day($date,$s){
   $cf=__DIR__.'/data/prayer-'.DATA_TOKEN.'-'.$date.'-'.md5($s['city'].$s['country'].$s['method']).'.json';
-  if(is_file($cf)){$c=json_decode(file_get_contents($cf),true);if(isset($c['fajr'],$c['isha']))return $c;}
+  if(is_file($cf)){$c=json_decode(file_get_contents($cf),true);if(isset($c['fajr'],$c['isha'],$c['all']))return $c;}
   $d=DateTime::createFromFormat('Y-m-d',$date)->format('d-m-Y');
   $url='https://api.aladhan.com/v1/timingsByCity/'.$d.'?city='.urlencode($s['city']).'&country='.urlencode($s['country']).'&method='.(int)$s['method'];
   $raw=http_get($url);$j=$raw?json_decode($raw,true):null;
-  $f=$j['data']['timings']['Fajr']??'';$i=$j['data']['timings']['Isha']??'';
-  if(!preg_match('/\d{1,2}:\d{2}/',$f,$m1)||!preg_match('/\d{1,2}:\d{2}/',$i,$m2))return null;
-  $r=['fajr'=>$m1[0],'isha'=>$m2[0]];
+  $t=$j['data']['timings']??null;if(!is_array($t))return null;
+  $all=[];foreach(['Fajr','Sunrise','Dhuhr','Asr','Maghrib','Isha'] as $k){if(!preg_match('/\d{1,2}:\d{2}/',$t[$k]??'',$m))return null;$all[$k]=$m[0];}
+  $r=['fajr'=>$all['Fajr'],'isha'=>$all['Isha'],'all'=>$all,'tz'=>$j['data']['meta']['timezone']??''];
   @file_put_contents($cf,json_encode($r));
   return $r;
 }
+function prayer_times($date,$s){$r=prayer_day($date,$s);return $r?['fajr'=>$r['fajr'],'isha'=>$r['isha']]:null;}
 function flatten_items($items,$path=[]){
   $out=[];foreach($items as $n){$p=array_merge($path,[$n['title']??'']);$out[]=['n'=>$n,'path'=>implode(' › ',$p)];
     if(!empty($n['kids']))$out=array_merge($out,flatten_items($n['kids'],$p));}

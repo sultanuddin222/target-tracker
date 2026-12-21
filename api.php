@@ -3,6 +3,12 @@ require __DIR__.'/lib.php';
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
 if(!is_authed()){http_response_code(401);echo '{"error":"auth"}';exit;}
+if($_SERVER['REQUEST_METHOD']==='GET'&&isset($_GET['prayer'])){
+  $st=settings_load();$tzo=new DateTimeZone($st['tz']?:'Asia/Karachi');$today=(new DateTime('now',$tzo))->format('Y-m-d');
+  $r=prayer_day($today,$st);
+  if(!$r){http_response_code(502);echo json_encode(['error'=>'lookup']);exit;}
+  echo json_encode(['date'=>$today,'timings'=>$r['all'],'tz'=>$r['tz']?:$st['tz'],'city'=>$st['city'],'country'=>$st['country']]);exit;
+}
 if($_SERVER['REQUEST_METHOD']==='GET'&&isset($_GET['settings'])){$st=settings_load();echo json_encode($st);exit;}
 if($_SERVER['REQUEST_METHOD']==='GET'){$d=load_data($rev);echo json_encode(['rev'=>$rev,'data'=>$d]);exit;}
 if($_SERVER['REQUEST_METHOD']!=='POST'||!hash_equals($_SESSION['csrf']??'',$_SERVER['HTTP_X_CSRF']??'')){http_response_code(403);echo '{"error":"csrf"}';exit;}
@@ -25,6 +31,12 @@ if(is_array($in)&&in_array($in['action']??'',['settings_save','test_mail'],true)
     if(!in_array($tzs,timezone_identifiers_list(),true)){http_response_code(400);echo '{"error":"tz"}';exit;}
     $st['email']=$em;$st['city']=substr(trim((string)($in['city']??'Karachi')),0,60);$st['country']=substr(trim((string)($in['country']??'Pakistan')),0,60);
     $st['tz']=$tzs;$st['fajr']=!empty($in['fajr']);$st['isha']=!empty($in['isha']);
+    $mt=(int)($in['method']??1);$st['method']=in_array($mt,[0,1,2,3,4,5,15],true)?$mt:1;
+    // if the place changed, take the time zone from the prayer-time service
+    $placeChanged=!empty($in['placeChanged']);
+    if($placeChanged){$tzo=new DateTimeZone($st['tz']?:'Asia/Karachi');$r=prayer_day((new DateTime('now',$tzo))->format('Y-m-d'),$st);
+      if(!$r){http_response_code(422);echo '{"error":"place"}';exit;}
+      if(!empty($r['tz'])&&in_array($r['tz'],timezone_identifiers_list(),true))$st['tz']=$r['tz'];}
     $h=preg_replace('/^www\./','',preg_replace('/:\d+$/','',$_SERVER['HTTP_HOST']??''));
     if($h&&preg_match('/^[a-z0-9.-]+$/i',$h)){$st['from']='noreply@'.$h;$st['url']=(cookie_secure()?'https':'http').'://'.($_SERVER['HTTP_HOST']??'').rtrim(dirname($_SERVER['SCRIPT_NAME']),'/').'/';}
     settings_save($st);
