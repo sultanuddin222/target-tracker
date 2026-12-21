@@ -157,7 +157,7 @@ function list(items,q,f,filt){
 async function addKid(n){const t=await ask('New sub-target under “'+n.title+'”',1);if(t){n.kids.push(mk(t));n.open=true;save();render()}}
 function ask(m,input,def){return new Promise(res=>{const d=$('dAsk');$('aM').textContent=m;const i=$('aI');i.style.display=input?'':'none';i.value=def||'';d.onclose=()=>res(d.returnValue==='yes'?(input?i.value.trim():true):null);d.showModal();if(input)i.focus()})}
 const alert2=m=>ask(m).then(()=>0);
-async function del(n){const c=(function k(x){return x.kids.reduce((a,y)=>a+1+k(y),0)})(n);if(c&&!await ask('Delete “'+n.title+'” and its '+c+' sub-targets?'))return;const r=find(data.items,n.id);r.list.splice(r.list.indexOf(n),1);save();render()}
+async function del(n){const c=(function k(x){return x.kids.reduce((a,y)=>a+1+k(y),0)})(n);if(!await ask('Delete “'+n.title+'”'+(c?' and its '+c+' sub-target'+(c>1?'s':'')+'?':'?')))return;const r=find(data.items,n.id);r.list.splice(r.list.indexOf(n),1);save();render()}
 function move(n,d){const r=find(data.items,n.id),i=r.list.indexOf(n),j=i+d;if(j<0||j>=r.list.length)return;r.list.splice(i,1);r.list.splice(j,0,n);save();render()}
 let cur;
 function edit(n){cur=n;$('eT').value=n.title;$('eS').value=n.status;$('eD').value=n.due;$('eN').value=n.note;$('dEdit').showModal()}
