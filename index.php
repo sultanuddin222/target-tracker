@@ -50,6 +50,13 @@ ul ul{margin-left:22px;border-left:2px solid var(--line);padding-left:10px}
 .acts button{border:0;background:none;padding:2px 6px;color:var(--mute)}
 .acts button:hover{color:var(--accent)}
 .note{margin:0 0 6px 30px;font-size:13px;color:var(--mute);white-space:pre-wrap}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font-size:11px;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);cursor:pointer;white-space:nowrap}
+#eSk{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+#eSk label{display:inline-flex;align-items:center;gap:5px;margin:0;padding:3px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--ink);cursor:pointer}
+#eSk label.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+#eSk input{display:none}
+.skrow{display:flex;gap:8px;align-items:center;margin:6px 0}.skrow input{flex:1}.skrow span{font-size:12px;color:var(--mute);white-space:nowrap}
 .empty{text-align:center;color:var(--mute);padding:60px 0}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);width:min(560px,92vw)}
 dialog::backdrop{background:#0006}
@@ -64,6 +71,8 @@ dialog input,dialog select{width:100%}
 <h1>🎯 Targets</h1>
 <input id="q" placeholder="Search…">
 <select id="f"><option value="">All statuses</option><option value="todo">Not started</option><option value="doing">In progress</option><option value="blocked">Blocked</option><option value="hold">On hold</option><option value="done">Done</option></select>
+<select id="ft"><option value="">All skills</option></select>
+<button id="sk">Skills</button>
 <button class="primary" id="add">+ Target</button>
 <button id="imp">Import / Export</button>
 <button id="pw">Password</button>
@@ -76,6 +85,8 @@ dialog input,dialog select{width:100%}
 <label>Title</label><input id="eT">
 <label>Status</label><select id="eS"></select>
 <label>Due date</label><input type="date" id="eD">
+<label>Skills / tools needed</label><div id="eSk"></div>
+<div style="display:flex;gap:6px"><input id="eNew" placeholder="Add a new skill, press Enter"><button type="button" id="eNewB">Add</button></div>
 <label>Notes</label><textarea id="eN" style="height:110px;font-family:inherit"></textarea>
 <div class="dlgbtn"><button type="button" data-cancel>Cancel</button><button class="primary" id="eOk" value="ok">Save</button></div>
 </form></dialog>
@@ -86,6 +97,11 @@ dialog input,dialog select{width:100%}
 <label>Repeat new password</label><input type="password" id="pwR" autocomplete="new-password">
 <div id="pwE" style="color:var(--blocked);font-size:13px;margin-top:6px"></div>
 <div class="dlgbtn"><button type="button" data-cancel>Cancel</button><button class="primary" id="pwOk" value="ok">Change</button></div></form></dialog>
+<dialog id="dSk"><b>Skills / tools</b>
+<div style="color:var(--mute);font-size:13px;margin-top:4px">Rename, add or delete. Deleting removes the skill from every target.</div>
+<div id="skList"></div>
+<div class="skrow"><input id="skNew" placeholder="New skill name, press Enter"><button class="primary" id="skAdd" type="button">Add</button></div>
+<div class="dlgbtn"><button type="button" data-cancel>Close</button></div></dialog>
 <dialog id="dAsk"><form method="dialog"><div id="aM"></div><input id="aI" style="width:100%;margin-top:8px"><div class="dlgbtn"><button type="button" data-cancel>Cancel</button><button class="primary" value="yes">OK</button></div></form></dialog>
 <dialog id="dIO"><b>Import / Export</b>
 <label>Paste notepad text. Indent (tabs, spaces) or start lines with "-" to make sub-targets. Lines starting with a date or a heading with no dash become top-level.</label>
@@ -98,6 +114,7 @@ dialog input,dialog select{width:100%}
 const ST={todo:['Not started','var(--todo)'],doing:['In progress','var(--doing)'],blocked:['Blocked','var(--blocked)'],hold:['On hold','var(--hold)'],done:['Done','var(--done)']};
 const BOOT=window.__BOOT;
 let data=BOOT.data;if(!data||!Array.isArray(data.items))data={items:[]};
+if(!Array.isArray(data.skills))data.skills=[];
 let rev=BOOT.rev,storageOK=true,saveMsg='',timer=null,saving=false,dirty=false;
 function save(){dirty=true;clearTimeout(timer);saveMsg='saving…';timer=setTimeout(flush,400)}
 async function flush(){
@@ -119,9 +136,10 @@ const mk=(t,p)=>({id:uid(),title:t,status:'todo',due:'',note:'',open:true,kids:[
 const $=id=>document.getElementById(id);
 function find(list,id,parent){for(const n of list){if(n.id===id)return{n,list,parent};const r=find(n.kids,id,n);if(r)return r}}
 function stats(n){if(!n.kids.length)return{d:n.status==='done'?1:0,t:1};let d=0,t=0;n.kids.forEach(k=>{const s=stats(k);d+=s.d;t+=s.t});return{d,t}}
-function matches(n,q,f){const self=(!q||n.title.toLowerCase().includes(q)||n.note.toLowerCase().includes(q))&&(!f||n.status===f);return self||n.kids.some(k=>matches(k,q,f))}
+const skName=id=>(data.skills.find(x=>x.id===id)||{}).name||'';
+function matches(n,q,f){const ft=$('ft').value;const tg=(n.tags||[]).map(skName).join(' ').toLowerCase();const self=(!q||n.title.toLowerCase().includes(q)||n.note.toLowerCase().includes(q)||tg.includes(q))&&(!f||n.status===f)&&(!ft||(n.tags||[]).includes(ft));return self||n.kids.some(k=>matches(k,q,f))}
 function render(){
-  const q=$('q').value.trim().toLowerCase(),f=$('f').value,filt=q||f;
+  refreshFt();const q=$('q').value.trim().toLowerCase(),f=$('f').value,filt=q||f||$('ft').value;
   const root=$('tree');root.textContent='';
   if(!data.items.length){root.innerHTML='<div class="empty">No targets yet. Click “+ Target” or import your notepad.</div>'}
   else root.appendChild(list(data.items,q,f,filt));
@@ -144,6 +162,7 @@ function list(items,q,f,filt){
     for(const k in ST){const o=new Option(ST[k][0],k);o.selected=k===n.status;sel.add(o)}
     sel.onchange=()=>{n.status=sel.value;if(n.status==='done')(function a(x){x.kids.forEach(k=>{k.status='done';a(k)})})(n);save();render()};
     row.append(tw,dot,t);
+    if((n.tags||[]).length){const c=document.createElement('span');c.className='chips';n.tags.forEach(id=>{const nm=skName(id);if(!nm)return;const b=document.createElement('span');b.className='chip';b.textContent=nm;b.title='Filter by '+nm;b.onclick=()=>{$('ft').value=id;render()};c.append(b)});row.append(c)}
     if(n.due){const d=document.createElement('span');d.className='due'+(n.due<new Date().toISOString().slice(0,10)&&n.status!=='done'?' late':'');d.textContent=n.due;row.append(d)}
     if(n.kids.length){const p=document.createElement('span');p.className='prog';p.textContent=s.d+'/'+s.t;const b=document.createElement('span');b.className='bar2';b.innerHTML='<i style="width:'+Math.round(s.d/s.t*100)+'%"></i>';row.append(p,b)}
     row.append(sel);
@@ -155,20 +174,47 @@ function list(items,q,f,filt){
     ul.append(li)});
   return ul}
 async function addKid(n){const t=await ask('New sub-target under “'+n.title+'”',1);if(t){n.kids.push(mk(t));n.open=true;save();render()}}
-function ask(m,input,def){return new Promise(res=>{const d=$('dAsk');$('aM').textContent=m;const i=$('aI');i.style.display=input?'':'none';i.value=def||'';d.onclose=()=>res(d.returnValue==='yes'?(input?i.value.trim():true):null);d.showModal();if(input)i.focus()})}
+function ask(m,input,def){return new Promise(res=>{const d=$('dAsk');$('aM').textContent=m;const i=$('aI');i.style.display=input?'':'none';i.value=def||'';d.onclose=()=>res(d.returnValue==='yes'?(input?i.value.trim():true):null);d.showModal();(input?i:d.querySelector('button.primary')).focus()})}
 const alert2=m=>ask(m).then(()=>0);
 async function del(n){const c=(function k(x){return x.kids.reduce((a,y)=>a+1+k(y),0)})(n);if(!await ask('Delete “'+n.title+'”'+(c?' and its '+c+' sub-target'+(c>1?'s':'')+'?':'?')))return;const r=find(data.items,n.id);r.list.splice(r.list.indexOf(n),1);save();render()}
 function move(n,d){const r=find(data.items,n.id),i=r.list.indexOf(n),j=i+d;if(j<0||j>=r.list.length)return;r.list.splice(i,1);r.list.splice(j,0,n);save();render()}
 let cur;
-function edit(n){cur=n;$('eT').value=n.title;$('eS').value=n.status;$('eD').value=n.due;$('eN').value=n.note;$('dEdit').showModal()}
+let sel=new Set();
+function edit(n){cur=n;sel=new Set((n.tags||[]).filter(skName));drawSel();$('eT').value=n.title;$('eS').value=n.status;$('eD').value=n.due;$('eN').value=n.note;$('eNew').value='';$('dEdit').showModal()}
 $('eS').innerHTML=Object.entries(ST).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
-$('fEdit').onsubmit=e=>{if(e.submitter&&e.submitter.value==='ok'){cur.title=$('eT').value.trim()||cur.title;cur.status=$('eS').value;cur.due=$('eD').value;cur.note=$('eN').value;save();render()}};
+$('fEdit').onsubmit=e=>{if(e.submitter&&e.submitter.value==='ok'){cur.title=$('eT').value.trim()||cur.title;cur.status=$('eS').value;cur.due=$('eD').value;cur.note=$('eN').value;cur.tags=[...sel];save();render()}};
+function drawSel(){const box=$('eSk');box.textContent='';
+  if(!data.skills.length){box.textContent='No skills yet. Add one below.';box.style.color='var(--mute)';return}
+  box.style.color='';
+  data.skills.forEach(k=>{const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.checked=sel.has(k.id);l.className=i.checked?'on':'';
+    i.onchange=()=>{i.checked?sel.add(k.id):sel.delete(k.id);l.className=i.checked?'on':''};l.append(i,k.name);box.append(l)})}
+function addSkill(name){name=name.trim();if(!name)return null;const ex=data.skills.find(k=>k.name.toLowerCase()===name.toLowerCase());if(ex)return ex.id;const k={id:uid(),name};data.skills.push(k);save();refreshFt();return k.id}
+function addFromDialog(){const id=addSkill($('eNew').value);if(id){sel.add(id);$('eNew').value='';drawSel()}}
+$('eNewB').onclick=addFromDialog;
+$('eNew').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();addFromDialog()}};
+function refreshFt(){const el=$('ft'),v=el.value;el.textContent='';el.add(new Option('All skills',''));data.skills.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(k=>el.add(new Option(k.name,k.id)));el.value=data.skills.some(k=>k.id===v)?v:''}
+$('ft').onchange=render;
+// skills manager
+function useCount(id){let c=0;(function w(a){a.forEach(n=>{if((n.tags||[]).includes(id))c++;w(n.kids)})})(data.items);return c}
+function drawSk(){const box=$('skList');box.textContent='';
+  if(!data.skills.length){const p=document.createElement('div');p.className='empty';p.style.padding='20px 0';p.textContent='No skills yet.';box.append(p)}
+  data.skills.forEach(k=>{const r=document.createElement('div');r.className='skrow';const i=document.createElement('input');i.value=k.name;
+    i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}};
+    i.onchange=()=>{const v=i.value.trim();if(!v||data.skills.some(o=>o!==k&&o.name.toLowerCase()===v.toLowerCase())){i.value=k.name;return}k.name=v;save();render()};
+    const c=document.createElement('span');c.textContent=useCount(k.id)+' targets';
+    const d=document.createElement('button');d.type='button';d.textContent='✕';d.title='Delete';
+    d.onclick=async()=>{const u=useCount(k.id);if(!await ask('Delete skill “'+k.name+'”'+(u?' and remove it from '+u+' target'+(u>1?'s':'')+'?':'?')))return;
+      data.skills=data.skills.filter(o=>o!==k);(function w(a){a.forEach(n=>{if(n.tags)n.tags=n.tags.filter(t=>t!==k.id);w(n.kids)})})(data.items);save();drawSk();render()};
+    r.append(i,c,d);box.append(r)})}
+$('sk').onclick=()=>{$('skNew').value='';drawSk();$('dSk').showModal()};
+function addSk(){if(addSkill($('skNew').value)){$('skNew').value='';drawSk();render()}}
+$('skAdd').onclick=addSk;$('skNew').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addSk()}};
 $('add').onclick=async()=>{const t=await ask('New target',1);if(t){data.items.push(mk(t));save();render()}};
 $('q').oninput=render;$('f').onchange=render;
 $('imp').onclick=()=>{$('ioT').value='';$('dIO').showModal()};
 $('ioX').onclick=()=>$('dIO').close();
 $('ioExp').onclick=()=>{$('ioT').value=JSON.stringify(data,null,1)};
-$('ioLoad').onclick=async()=>{let d;try{d=JSON.parse($('ioT').value);if(!Array.isArray(d.items))throw 0}catch(e){return alert2('That is not a valid backup. Paste the JSON backup first.')}if(await ask('Replace everything with this backup?')){data=d;save();render();$('dIO').close()}};
+$('ioLoad').onclick=async()=>{let d;try{d=JSON.parse($('ioT').value);if(!Array.isArray(d.items))throw 0;if(!Array.isArray(d.skills))d.skills=[]}catch(e){return alert2('That is not a valid backup. Paste the JSON backup first.')}if(await ask('Replace everything with this backup?')){data=d;save();render();$('dIO').close()}};
 $('ioImp').onclick=()=>{
   const lines=$('ioT').value.split('\n').filter(l=>l.trim());const stack=[];let n=0;
   lines.forEach(l=>{const ind=l.match(/^[\t ]*/)[0].replace(/\t/g,'    ').length;const dash=/^\s*[-*•\/]+\s*/.test(l);

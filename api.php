@@ -24,7 +24,7 @@ $new=$cur+1;
 // keep a rolling backup of the previous version
 if(is_file(DATA_FILE))@copy(DATA_FILE,DATA_FILE.'.bak');
 $tmp=DATA_FILE.'.tmp';
-file_put_contents($tmp,json_encode(['rev'=>$new,'data'=>['items'=>$in['data']['items']]],JSON_UNESCAPED_UNICODE));
+file_put_contents($tmp,json_encode(['rev'=>$new,'data'=>['items'=>$in['data']['items'],'skills'=>is_array($in['data']['skills']??null)?$in['data']['skills']:[]]],JSON_UNESCAPED_UNICODE));
 rename($tmp,DATA_FILE);
 flock($fp,LOCK_UN);
 echo json_encode(['rev'=>$new]);
