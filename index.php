@@ -1,21 +1,21 @@
 <?php
 require __DIR__.'/lib.php';
-if(isset($_GET['logout'])){session_destroy();header('Location: index.php');exit;}
+if(isset($_GET['logout'])){remember_clear();session_destroy();header('Location: index.php');exit;}
 $err='';
 if($_SERVER['REQUEST_METHOD']==='POST'&&isset($_POST['password'])){
   usleep(600000);
   if(empty($_SESSION['fails']))$_SESSION['fails']=0;
   if($_SESSION['fails']>=8){$err='Too many attempts. Try again later.';}
-  elseif(password_verify($_POST['password'],PASSWORD_HASH)){session_regenerate_id(true);$_SESSION['ok']=1;$_SESSION['csrf']=bin2hex(random_bytes(16));$_SESSION['fails']=0;header('Location: index.php');exit;}
+  elseif(password_verify($_POST['password'],current_hash())){session_regenerate_id(true);if(!empty($_POST['remember']))remember_issue();$_SESSION['ok']=1;$_SESSION['csrf']=bin2hex(random_bytes(16));$_SESSION['fails']=0;header('Location: index.php');exit;}
   else{$_SESSION['fails']++;$err='Wrong password.';}
 }
-$authed=!empty($_SESSION['ok']);
+$authed=is_authed();
 ?><!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>Target Tracker</title>
 <?php if(!$authed): ?>
 <style>body{display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f5f2;font:15px system-ui}form{background:#fff;padding:28px;border-radius:12px;border:1px solid #e5e2db;width:300px}input,button{width:100%;padding:9px;margin-top:10px;border-radius:8px;border:1px solid #ccc;font:inherit}button{background:#2f5d50;color:#fff;border:0;cursor:pointer}.e{color:#c00;margin-top:8px}</style></head>
-<body><form method="post"><b>🎯 Target Tracker</b><input type="password" name="password" placeholder="Password" autofocus required><button>Log in</button><?php if($err):?><div class="e"><?=htmlspecialchars($err)?></div><?php endif;?></form></body></html>
+<body><form method="post"><b>🎯 Target Tracker</b><input type="password" name="password" placeholder="Password" autofocus required><label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" name="remember" value="1" checked style="width:auto;margin:0"> Keep me logged in on this device</label><button>Log in</button><?php if($err):?><div class="e"><?=htmlspecialchars($err)?></div><?php endif;?></form></body></html>
 <?php exit; endif; ?>
 <style>
 :root{--bg:#f6f5f2;--card:#fff;--ink:#1f2328;--mute:#6b7280;--line:#e5e2db;--accent:#2f5d50;
@@ -66,6 +66,7 @@ dialog input,dialog select{width:100%}
 <select id="f"><option value="">All statuses</option><option value="todo">Not started</option><option value="doing">In progress</option><option value="blocked">Blocked</option><option value="hold">On hold</option><option value="done">Done</option></select>
 <button class="primary" id="add">+ Target</button>
 <button id="imp">Import / Export</button>
+<button id="pw">Password</button>
 <a href="index.php?logout=1" style="color:var(--mute);font-size:13px">Log out</a>
 </div></header>
 <main><div class="summary" id="sum"></div><div id="tree"></div></main>
@@ -79,6 +80,12 @@ dialog input,dialog select{width:100%}
 <div class="dlgbtn"><button value="x">Cancel</button><button class="primary" id="eOk" value="ok">Save</button></div>
 </form></dialog>
 
+<dialog id="dPw"><form method="dialog" id="fPw"><b>Change password</b>
+<label>Current password</label><input type="password" id="pwC" autocomplete="current-password">
+<label>New password (min 8 characters)</label><input type="password" id="pwN" autocomplete="new-password">
+<label>Repeat new password</label><input type="password" id="pwR" autocomplete="new-password">
+<div id="pwE" style="color:var(--blocked);font-size:13px;margin-top:6px"></div>
+<div class="dlgbtn"><button value="x">Cancel</button><button class="primary" id="pwOk" value="ok">Change</button></div></form></dialog>
 <dialog id="dAsk"><form method="dialog"><div id="aM"></div><input id="aI" style="width:100%;margin-top:8px"><div class="dlgbtn"><button value="no">Cancel</button><button class="primary" value="yes">OK</button></div></form></dialog>
 <dialog id="dIO"><b>Import / Export</b>
 <label>Paste notepad text. Indent (tabs, spaces) or start lines with "-" to make sub-targets. Lines starting with a date or a heading with no dash become top-level.</label>
@@ -170,6 +177,13 @@ $('ioImp').onclick=()=>{
     while(stack.length&&stack[stack.length-1].lvl>=lvl)stack.pop();
     const node=mk(title);(stack.length?stack[stack.length-1].node.kids:data.items).push(node);stack.push({lvl,node});n++});
   save();render();$('dIO').close();if(n)alert2(n+' items imported')};
+$('pw').onclick=()=>{$('pwC').value=$('pwN').value=$('pwR').value='';$('pwE').textContent='';$('dPw').showModal()};
+$('pwOk').onclick=async e=>{e.preventDefault();
+  if($('pwN').value.length<8)return $('pwE').textContent='New password must be at least 8 characters.';
+  if($('pwN').value!==$('pwR').value)return $('pwE').textContent='The new passwords do not match.';
+  const r=await fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify({action:'password',current:$('pwC').value,new:$('pwN').value})});
+  if(r.ok){$('dPw').close();alert2('Password changed. Other devices will need to log in again.')}
+  else{const j=await r.json().catch(()=>({}));$('pwE').textContent=j.error==='wrong'?'Current password is wrong.':'Could not change the password.'}};
 render();
 </script>
 </body>
