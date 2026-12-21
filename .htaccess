@@ -1,0 +1,4 @@
+<FilesMatch "^(config|config\.sample|lib)\.php$">
+Require all denied
+</FilesMatch>
+Options -Indexes

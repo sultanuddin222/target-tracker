@@ -1,0 +1,43 @@
+name: Deploy to server
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate config.php from secrets
+        env:
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+        run: |
+          if [ -z "$APP_PASSWORD" ]; then echo "::error::Add a repository secret named APP_PASSWORD (the login password for the tracker)"; exit 1; fi
+          php -r '
+            $hash = password_hash(getenv("APP_PASSWORD"), PASSWORD_DEFAULT);
+            $tok  = substr(hash("sha256", getenv("FTP_USERNAME")."@".getenv("FTP_SERVER")."|tracker"), 0, 16);
+            file_put_contents("config.php", "<?php\ndefine(\"PASSWORD_HASH\", ".var_export($hash, true).");\ndefine(\"DATA_TOKEN\", ".var_export($tok, true).");\n");
+          '
+          php -l config.php
+
+      - name: Upload via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          port: ${{ secrets.FTP_PORT }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          server-dir: ${{ vars.FTP_DIR || './' }}
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            README.md
+            config.sample.php
+            data/targets-*

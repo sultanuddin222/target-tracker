@@ -1,0 +1,3 @@
+config.php
+data/targets-*
+.ftp-deploy-sync-state.json
