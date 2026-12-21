@@ -77,7 +77,7 @@ dialog input,dialog select{width:100%}
 <label>Status</label><select id="eS"></select>
 <label>Due date</label><input type="date" id="eD">
 <label>Notes</label><textarea id="eN" style="height:110px;font-family:inherit"></textarea>
-<div class="dlgbtn"><button value="x">Cancel</button><button class="primary" id="eOk" value="ok">Save</button></div>
+<div class="dlgbtn"><button type="button" data-cancel>Cancel</button><button class="primary" id="eOk" value="ok">Save</button></div>
 </form></dialog>
 
 <dialog id="dPw"><form method="dialog" id="fPw"><b>Change password</b>
@@ -85,8 +85,8 @@ dialog input,dialog select{width:100%}
 <label>New password (min 8 characters)</label><input type="password" id="pwN" autocomplete="new-password">
 <label>Repeat new password</label><input type="password" id="pwR" autocomplete="new-password">
 <div id="pwE" style="color:var(--blocked);font-size:13px;margin-top:6px"></div>
-<div class="dlgbtn"><button value="x">Cancel</button><button class="primary" id="pwOk" value="ok">Change</button></div></form></dialog>
-<dialog id="dAsk"><form method="dialog"><div id="aM"></div><input id="aI" style="width:100%;margin-top:8px"><div class="dlgbtn"><button value="no">Cancel</button><button class="primary" value="yes">OK</button></div></form></dialog>
+<div class="dlgbtn"><button type="button" data-cancel>Cancel</button><button class="primary" id="pwOk" value="ok">Change</button></div></form></dialog>
+<dialog id="dAsk"><form method="dialog"><div id="aM"></div><input id="aI" style="width:100%;margin-top:8px"><div class="dlgbtn"><button type="button" data-cancel>Cancel</button><button class="primary" value="yes">OK</button></div></form></dialog>
 <dialog id="dIO"><b>Import / Export</b>
 <label>Paste notepad text. Indent (tabs, spaces) or start lines with "-" to make sub-targets. Lines starting with a date or a heading with no dash become top-level.</label>
 <textarea id="ioT" placeholder="Medsync365&#10;  - Revamp website&#10;     - Posts content sheet&#10;  - SEO report"></textarea>
@@ -177,6 +177,7 @@ $('ioImp').onclick=()=>{
     while(stack.length&&stack[stack.length-1].lvl>=lvl)stack.pop();
     const node=mk(title);(stack.length?stack[stack.length-1].node.kids:data.items).push(node);stack.push({lvl,node});n++});
   save();render();$('dIO').close();if(n)alert2(n+' items imported')};
+document.querySelectorAll('dialog [data-cancel]').forEach(b=>b.onclick=()=>b.closest('dialog').close('cancel'));
 $('pw').onclick=()=>{$('pwC').value=$('pwN').value=$('pwR').value='';$('pwE').textContent='';$('dPw').showModal()};
 $('pwOk').onclick=async e=>{e.preventDefault();
   if($('pwN').value.length<8)return $('pwE').textContent='New password must be at least 8 characters.';
