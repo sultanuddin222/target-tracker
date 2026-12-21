@@ -112,6 +112,7 @@ dialog input,dialog select{width:100%}
 <button id="bell" class="bell" title="Deadlines">🔔<i id="bellN" style="display:none">0</i></button>
 <button class="primary" id="add">+ Target</button>
 <button id="set">⚙ Settings</button>
+<button id="saveBtn" type="button" title="Save now (Ctrl+S)">Save</button>
 <span id="saveState" style="font-size:13px;color:var(--done)">● Saved</span>
 <a href="index.php?logout=1" style="color:var(--mute);font-size:13px">Log out</a>
 </div></header>
@@ -172,10 +173,13 @@ const BOOT=window.__BOOT;
 let data=BOOT.data;if(!data||!Array.isArray(data.items))data={items:[]};
 if(!Array.isArray(data.skills))data.skills=[];
 let rev=BOOT.rev,storageOK=true,saveMsg='',timer=null,saving=false,dirty=false,failTimer=null;
-function save(){dirty=true;clearTimeout(timer);saveMsg='saving…';setState('saving');timer=setTimeout(flush,400)}
+let firstDirty=0,lastSaved=null;
+// Save about 1.5s after the last edit, but never wait more than 5s while someone keeps typing.
+function save(){const now=Date.now();if(!dirty||!firstDirty)firstDirty=now;dirty=true;clearTimeout(timer);saveMsg='saving…';setState('saving');
+  timer=setTimeout(flush,Math.max(0,Math.min(1500,firstDirty+5000-now)))}
 function setState(st,msg){
   const el=$('saveState');if(!el)return;
-  el.textContent=st==='saved'?'● Saved':st==='saving'?'● Saving…':'⚠ NOT saved';
+  el.textContent=st==='saved'?'● Saved'+(lastSaved?' '+lastSaved:''):st==='saving'?'● Saving…':'⚠ NOT saved';
   el.style.color=st==='saved'?'var(--done)':st==='saving'?'var(--mute)':'var(--blocked)';
   const bn=$('saveBanner');
   if(st==='fail'){bn.style.display='block';$('sbText').textContent=msg}else bn.style.display='none';
@@ -185,7 +189,7 @@ function dropLocal(){try{localStorage.removeItem('tt-unsaved')}catch(e){}}
 function post(body){return fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify(body)})}
 async function flush(){
   if(saving){timer=setTimeout(flush,300);return}
-  saving=true;dirty=false;clearTimeout(failTimer);
+  saving=true;dirty=false;firstDirty=0;clearTimeout(failTimer);
   let fail=null;
   try{
     let r=await post({rev,data});
@@ -196,10 +200,10 @@ async function flush(){
     if(r.status===401)fail=['auth','You were logged out, so your latest changes are NOT saved yet. Log in again in a new tab, then press Retry.'];
     else if(r.status===409)fail=['conflict','This list was changed on another device or tab, so your latest changes are NOT saved. Reload to see the latest version.'];
     else if(!r.ok)fail=['net','Your latest changes are NOT saved (server error '+r.status+'). Retrying automatically.'];
-    else{const j=await r.json();rev=j.rev;storageOK=true;saveMsg='saved';dropLocal()}
+    else{const j=await r.json();rev=j.rev;storageOK=true;saveMsg='saved';lastSaved=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});dropLocal()}
   }catch(e){fail=['net','Your latest changes are NOT saved (no connection to the server). Retrying automatically.']}
   saving=false;
-  if(fail){storageOK=false;dirty=true;saveMsg='NOT saved';keepLocal();$('sbRetry').style.display='';$('sbLogin').style.display=fail[0]==='auth'?'':'none';$('sbReload').style.display=fail[0]==='conflict'?'':'none';setState('fail',fail[1]);
+  if(fail){storageOK=false;dirty=true;firstDirty=firstDirty||Date.now();saveMsg='NOT saved';keepLocal();$('sbRetry').style.display='';$('sbLogin').style.display=fail[0]==='auth'?'':'none';$('sbReload').style.display=fail[0]==='conflict'?'':'none';setState('fail',fail[1]);
     if(fail[0]==='net')failTimer=setTimeout(flush,8000);renderSummary();return}
   if(dirty)flush();else{setState('saved');renderSummary()}
 }
@@ -397,6 +401,17 @@ $('smOk').onclick=async()=>{$('smMsg').textContent='Saving…';if(await setSave(
 $('smTest').onclick=async()=>{$('smMsg').textContent='Saving and sending…';if(!await setSave($('smMsg')))return;$('smMsg').textContent=await sendTest()};
 $('smClr').onclick=async()=>{const r=await fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify({action:'settings_save',...setBody(),smtp_pass:'',smtp_clear:true})});if(r.ok){const s=await fetch('api.php?settings=1').then(x=>x.json());setLoaded=s;$('smW').placeholder='Enter your mailbox password';$('smMsg').textContent='Saved password removed.'}};
 
+// Save button, Ctrl/Cmd+S, 10-second safety sync, and a last save when the tab is hidden or closed
+function saveNow(){clearTimeout(timer);clearTimeout(failTimer);if(dirty||!storageOK)flush();else setState('saved')}
+$('saveBtn').onclick=saveNow;
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveNow()}});
+setInterval(()=>{if(dirty&&!saving)flush()},10000);
+async function lastChance(){if(!dirty||saving)return;saving=true;dirty=false;firstDirty=0;const body=JSON.stringify({rev,data});keepLocal();
+  try{const r=await fetch('api.php',{method:'POST',keepalive:body.length<60000,headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body});
+    if(r.ok){const j=await r.json();rev=j.rev;lastSaved=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});dropLocal();saving=false;setState('saved')}else{dirty=true;saving=false}}
+  catch(e){dirty=true;saving=false}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')lastChance()});
+addEventListener('pagehide',lastChance);
 $('sbRetry').onclick=()=>{clearTimeout(failTimer);flush()};
 $('sbReload').onclick=()=>location.reload();
 // Unsaved work from an earlier failed save: offer to restore it
