@@ -4,6 +4,10 @@ $__secure = !empty($_SERVER['HTTPS']) || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ??
 if(!defined('NO_SESSION') && PHP_SAPI!=='cli'){
   session_name('tt_sess');
   ini_set('session.gc_maxlifetime', 60*60*24*30);
+  ini_set('session.gc_probability', 1);ini_set('session.gc_divisor', 100);
+  // Keep sessions in our own folder so the host's short default session clean-up cannot log you out mid-work.
+  $__sd=__DIR__.'/data/sessions';if(!is_dir($__sd))@mkdir($__sd,0700,true);
+  if(is_dir($__sd)&&is_writable($__sd))session_save_path($__sd);
   session_set_cookie_params(['lifetime'=>60*60*24*30,'path'=>'/','secure'=>$__secure,'httponly'=>true,'samesite'=>'Lax']);
   session_start();
 }
@@ -11,6 +15,18 @@ define('DATA_FILE', __DIR__.'/data/targets-'.DATA_TOKEN.'.json');
 define('AUTH_FILE', __DIR__.'/data/auth-'.DATA_TOKEN.'.json');
 define('REMEMBER_DAYS', 180);
 
+define('BACKUP_DIR', __DIR__.'/data/backups');
+// Timestamped copy of the current data file. Skips if the newest backup is younger than $minAge seconds.
+function make_backup($minAge=1800){
+  if(!is_file(DATA_FILE))return;
+  if(!is_dir(BACKUP_DIR))@mkdir(BACKUP_DIR,0750,true);
+  $files=glob(BACKUP_DIR.'/targets-*.json')?:[];sort($files);
+  if($files&&$minAge>0&&filemtime(end($files))>time()-$minAge)return;
+  @copy(DATA_FILE,BACKUP_DIR.'/targets-'.date('Ymd-His').'.json');
+  $files=glob(BACKUP_DIR.'/targets-*.json')?:[];sort($files);
+  while(count($files)>200){@unlink(array_shift($files));}
+}
+function count_items($a){$c=0;foreach($a as $n){$c++;if(!empty($n['kids']))$c+=count_items($n['kids']);}return $c;}
 function load_data(&$rev){
   $rev=0;
   if(!is_file(DATA_FILE))return ['items'=>[]];

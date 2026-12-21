@@ -47,6 +47,10 @@ jobs:
             data/settings-*
             data/sent-*
             data/prayer-*
+            data/sessions/**
+            data/backups/**
+            data/*.bak
+            data/*.lock
           timeout: 60000
 
       - name: Upload via FTP (retry)
@@ -70,4 +74,8 @@ jobs:
             data/settings-*
             data/sent-*
             data/prayer-*
+            data/sessions/**
+            data/backups/**
+            data/*.bak
+            data/*.lock
           timeout: 60000

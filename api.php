@@ -3,6 +3,13 @@ require __DIR__.'/lib.php';
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
 if(!is_authed()){http_response_code(401);echo '{"error":"auth"}';exit;}
+if($_SERVER['REQUEST_METHOD']==='GET'&&isset($_GET['csrf'])){if(empty($_SESSION['csrf']))$_SESSION['csrf']=bin2hex(random_bytes(16));echo json_encode(['csrf'=>$_SESSION['csrf']]);exit;}
+if($_SERVER['REQUEST_METHOD']==='GET'&&isset($_GET['backups'])){
+  $out=[];$fs=glob(BACKUP_DIR.'/targets-*.json')?:[];rsort($fs);
+  foreach($fs as $f){$j=json_decode(file_get_contents($f),true);$out[]=['name'=>basename($f),'time'=>filemtime($f),'items'=>count_items($j['data']['items']??[]),'rev'=>(int)($j['rev']??0)];}
+  load_data($r0);$cur=load_data($r0);
+  echo json_encode(['backups'=>$out,'current_items'=>count_items($cur['items']??[])]);exit;
+}
 if($_SERVER['REQUEST_METHOD']==='GET'&&isset($_GET['prayer'])){
   $st=settings_load();$tzo=new DateTimeZone($st['tz']?:'Asia/Karachi');$today=(new DateTime('now',$tzo))->format('Y-m-d');
   $r=prayer_day($today,$st);
@@ -21,6 +28,16 @@ if(is_array($in)&&($in['action']??'')==='password'){
   $a=auth_load();$a['hash']=password_hash($new,PASSWORD_DEFAULT);$a['tokens']=[];auth_save($a);
   remember_issue(); // keep this device logged in
   echo '{"ok":true}';exit;
+}
+if(is_array($in)&&($in['action']??'')==='restore_backup'){
+  $nm=(string)($in['name']??'');
+  if(!preg_match('/^targets-\d{8}-\d{6}\.json$/',$nm)||!is_file(BACKUP_DIR.'/'.$nm)){http_response_code(400);echo '{"error":"bad"}';exit;}
+  $bj=json_decode(file_get_contents(BACKUP_DIR.'/'.$nm),true);
+  if(!is_array($bj)||!isset($bj['data']['items'])){http_response_code(400);echo '{"error":"bad"}';exit;}
+  $fp=fopen(DATA_FILE.'.lock','c');flock($fp,LOCK_EX);
+  load_data($cur);make_backup(0);
+  file_put_contents(DATA_FILE.'.tmp',json_encode(['rev'=>$cur+1,'data'=>$bj['data']],JSON_UNESCAPED_UNICODE));rename(DATA_FILE.'.tmp',DATA_FILE);
+  flock($fp,LOCK_UN);echo '{"ok":true}';exit;
 }
 if(is_array($in)&&in_array($in['action']??'',['settings_save','test_mail'],true)){
   $st=settings_load();
@@ -66,8 +83,8 @@ $fp=fopen(DATA_FILE.'.lock','c');flock($fp,LOCK_EX);
 load_data($cur);
 if((int)($in['rev']??-1)!==$cur){flock($fp,LOCK_UN);http_response_code(409);echo json_encode(['error'=>'conflict','rev'=>$cur]);exit;}
 $new=$cur+1;
-// keep a rolling backup of the previous version
-if(is_file(DATA_FILE))@copy(DATA_FILE,DATA_FILE.'.bak');
+// keep backups of the previous version: a .bak, plus a timestamped copy at most every 30 minutes
+if(is_file(DATA_FILE)){@copy(DATA_FILE,DATA_FILE.'.bak');make_backup(1800);}
 $tmp=DATA_FILE.'.tmp';
 file_put_contents($tmp,json_encode(['rev'=>$new,'data'=>['items'=>$in['data']['items'],'skills'=>is_array($in['data']['skills']??null)?$in['data']['skills']:[]]],JSON_UNESCAPED_UNICODE));
 rename($tmp,DATA_FILE);

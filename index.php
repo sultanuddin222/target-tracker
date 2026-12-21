@@ -112,8 +112,11 @@ dialog input,dialog select{width:100%}
 <button id="bell" class="bell" title="Deadlines">🔔<i id="bellN" style="display:none">0</i></button>
 <button class="primary" id="add">+ Target</button>
 <button id="set">⚙ Settings</button>
+<span id="saveState" style="font-size:13px;color:var(--done)">● Saved</span>
 <a href="index.php?logout=1" style="color:var(--mute);font-size:13px">Log out</a>
 </div></header>
+<div id="saveBanner" style="display:none;position:sticky;top:0;z-index:30;background:#fee2e2;color:#7f1d1d;border-bottom:2px solid #dc2626;padding:10px 16px"><div style="max-width:1280px;margin:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b id="sbText" style="flex:1;min-width:240px"></b><a id="sbLogin" href="index.php" target="_blank" rel="noopener" style="display:none">Open login</a><button id="sbRetry" type="button">Retry</button><button id="sbReload" type="button" style="display:none">Reload latest</button></div></div>
+<div id="restoreBanner" style="display:none;background:#fef3c7;color:#78350f;border-bottom:1px solid #fcd34d;padding:10px 16px"><div style="max-width:1280px;margin:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b id="rbText" style="flex:1;min-width:240px"></b><button id="rbYes" type="button">Restore them</button><button id="rbNo" type="button">Discard</button></div></div>
 <div id="banner"><div><span id="bannerT"></span><button id="bannerV">View</button><button id="bannerX">Dismiss</button></div></div>
 <main id="settingsView" style="display:none"><div class="sv">
 <button id="setBack" type="button">← Back to targets</button>
@@ -143,6 +146,7 @@ dialog input,dialog select{width:100%}
 <label>From address (leave empty to use the username)</label><input id="smF" type="email">
 <div class="btnrow"><button class="primary" id="smOk" type="button">Save SMTP settings</button><button id="smTest" type="button">Save &amp; send test email</button><button id="smClr" type="button">Remove saved password</button></div>
 <div id="smMsg" class="hint"></div></section>
+<section><h3>Backups</h3><div class="hint">Your targets are backed up automatically (at most every 30 minutes while you edit, last 200 kept). Restoring keeps a backup of what you have now.</div><div id="bkList"></div></section>
 <section><h3>Account</h3>
 <label>Current password</label><input type="password" id="pwC" autocomplete="current-password">
 <label>New password (min 8 characters)</label><input type="password" id="pwN" autocomplete="new-password">
@@ -167,20 +171,37 @@ const ST={todo:['Not started','var(--todo)'],doing:['In progress','var(--doing)'
 const BOOT=window.__BOOT;
 let data=BOOT.data;if(!data||!Array.isArray(data.items))data={items:[]};
 if(!Array.isArray(data.skills))data.skills=[];
-let rev=BOOT.rev,storageOK=true,saveMsg='',timer=null,saving=false,dirty=false;
-function save(){dirty=true;clearTimeout(timer);saveMsg='saving…';timer=setTimeout(flush,400)}
+let rev=BOOT.rev,storageOK=true,saveMsg='',timer=null,saving=false,dirty=false,failTimer=null;
+function save(){dirty=true;clearTimeout(timer);saveMsg='saving…';setState('saving');timer=setTimeout(flush,400)}
+function setState(st,msg){
+  const el=$('saveState');if(!el)return;
+  el.textContent=st==='saved'?'● Saved':st==='saving'?'● Saving…':'⚠ NOT saved';
+  el.style.color=st==='saved'?'var(--done)':st==='saving'?'var(--mute)':'var(--blocked)';
+  const bn=$('saveBanner');
+  if(st==='fail'){bn.style.display='block';$('sbText').textContent=msg}else bn.style.display='none';
+}
+function keepLocal(){try{localStorage.setItem('tt-unsaved',JSON.stringify({t:Date.now(),rev,data}))}catch(e){}}
+function dropLocal(){try{localStorage.removeItem('tt-unsaved')}catch(e){}}
+function post(body){return fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify(body)})}
 async function flush(){
   if(saving){timer=setTimeout(flush,300);return}
-  saving=true;dirty=false;
+  saving=true;dirty=false;clearTimeout(failTimer);
+  let fail=null;
   try{
-    const r=await fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify({rev,data})});
-    if(r.status===401){location.reload();return}
-    const j=await r.json();
-    if(r.status===409){storageOK=false;saveMsg='conflict: changed on another device. Reload the page.';await alert2('This list was changed on another device or tab. The page will reload with the latest version.');location.reload();return}
-    if(!r.ok)throw 0;
-    rev=j.rev;storageOK=true;saveMsg='saved'
-  }catch(e){storageOK=false;saveMsg='NOT saved, check connection'}
-  saving=false;if(dirty)flush();else renderSummary()
+    let r=await post({rev,data});
+    if(r.status===403){ // security token went stale (for example the login session was renewed): get a fresh one and retry once
+      const t=await fetch('api.php?csrf=1').then(x=>x.ok?x.json():null).catch(()=>null);
+      if(t&&t.csrf){BOOT.csrf=t.csrf;r=await post({rev,data})}
+    }
+    if(r.status===401)fail=['auth','You were logged out, so your latest changes are NOT saved yet. Log in again in a new tab, then press Retry.'];
+    else if(r.status===409)fail=['conflict','This list was changed on another device or tab, so your latest changes are NOT saved. Reload to see the latest version.'];
+    else if(!r.ok)fail=['net','Your latest changes are NOT saved (server error '+r.status+'). Retrying automatically.'];
+    else{const j=await r.json();rev=j.rev;storageOK=true;saveMsg='saved';dropLocal()}
+  }catch(e){fail=['net','Your latest changes are NOT saved (no connection to the server). Retrying automatically.']}
+  saving=false;
+  if(fail){storageOK=false;dirty=true;saveMsg='NOT saved';keepLocal();$('sbRetry').style.display='';$('sbLogin').style.display=fail[0]==='auth'?'':'none';$('sbReload').style.display=fail[0]==='conflict'?'':'none';setState('fail',fail[1]);
+    if(fail[0]==='net')failTimer=setTimeout(flush,8000);renderSummary();return}
+  if(dirty)flush();else{setState('saved');renderSummary()}
 }
 addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue=''}});
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -353,7 +374,7 @@ async function showSettings(){
   const s=await fetch('api.php?settings=1').then(r=>r.json()).catch(()=>null);if(!s){$('locMsg').textContent='Could not load settings.';return}
   setLoaded=s;$('emA').value=s.email||'';$('emC').value=s.city;$('emK').value=s.country;$('emT').value=s.tz;$('emM').value=String(s.method);$('emF').checked=!!s.fajr;$('emI').checked=!!s.isha;$('smH').value=s.smtp_host||'';$('smP').value=s.smtp_port||465;$('smS').value=s.smtp_secure||'ssl';$('smU').value=s.smtp_user||'';$('smF').value=s.smtp_from||'';$('smW').value='';$('smW').placeholder=s.smtp_pass_set?'Saved. Type to replace.':'Enter your mailbox password';$('smMsg').textContent='';
   const u=new URL('digest.php',location.href);u.searchParams.set('key',s.key);$('emCron').textContent='curl -s "'+u.href+'" >/dev/null';
-  $('locMsg').textContent='';$('emMsg').textContent='';$('pwE').textContent='';loadPrayer()}
+  $('locMsg').textContent='';$('emMsg').textContent='';$('pwE').textContent='';loadPrayer();loadBackups()}
 function hideSettings(){$('settingsView').style.display='none';$('mainView').style.display='';history.replaceState(null,'',location.pathname+location.search)}
 $('set').onclick=showSettings;$('setBack').onclick=hideSettings;
 async function loadPrayer(){const box=$('prayer');box.textContent='';
@@ -376,6 +397,26 @@ $('smOk').onclick=async()=>{$('smMsg').textContent='Saving…';if(await setSave(
 $('smTest').onclick=async()=>{$('smMsg').textContent='Saving and sending…';if(!await setSave($('smMsg')))return;$('smMsg').textContent=await sendTest()};
 $('smClr').onclick=async()=>{const r=await fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify({action:'settings_save',...setBody(),smtp_pass:'',smtp_clear:true})});if(r.ok){const s=await fetch('api.php?settings=1').then(x=>x.json());setLoaded=s;$('smW').placeholder='Enter your mailbox password';$('smMsg').textContent='Saved password removed.'}};
 
+$('sbRetry').onclick=()=>{clearTimeout(failTimer);flush()};
+$('sbReload').onclick=()=>location.reload();
+// Unsaved work from an earlier failed save: offer to restore it
+(function(){let u=null;try{u=JSON.parse(localStorage.getItem('tt-unsaved')||'null')}catch(e){}
+  if(!u||!u.data||!Array.isArray(u.data.items))return;
+  if(JSON.stringify(u.data)===JSON.stringify(data))return dropLocal();
+  const when=new Date(u.t).toLocaleString();
+  $('rbText').textContent='Found changes from '+when+' that were never saved to the server. Restore them?';$('restoreBanner').style.display='block';
+  $('rbYes').onclick=()=>{data=u.data;if(!Array.isArray(data.skills))data.skills=[];$('restoreBanner').style.display='none';save();render()};
+  $('rbNo').onclick=()=>{dropLocal();$('restoreBanner').style.display='none'}})();
+// backups
+async function loadBackups(){const box=$('bkList');box.textContent='Loading…';
+  const j=await fetch('api.php?backups=1').then(r=>r.json()).catch(()=>null);if(!j){box.textContent='Could not load backups.';return}
+  box.textContent='';const cur=document.createElement('div');cur.className='hint';cur.textContent='Current data: '+j.current_items+' items.';box.append(cur);
+  if(!j.backups.length){const d=document.createElement('div');d.className='hint';d.textContent='No automatic backups yet. One is made when you start editing after at least 30 minutes.';box.append(d)}
+  j.backups.slice(0,40).forEach(b=>{const r=document.createElement('div');r.className='skrow';const sp=document.createElement('span');sp.style.flex='1';sp.style.color='var(--ink)';sp.textContent=new Date(b.time*1000).toLocaleString()+' · '+b.items+' items';
+    const bt=document.createElement('button');bt.type='button';bt.textContent='Restore';
+    bt.onclick=async()=>{if(!await ask('Restore the backup from '+new Date(b.time*1000).toLocaleString()+' ('+b.items+' items)? Your current data is backed up first.'))return;
+      const x=await post({action:'restore_backup',name:b.name});if(x.ok)location.reload();else alert2('Restore failed.')};
+    r.append(sp,bt);box.append(r)})}
 if(location.hash==='#settings')showSettings();
 render();checkAlerts();setInterval(updateBell,60000);
 </script>
