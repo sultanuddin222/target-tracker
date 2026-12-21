@@ -24,8 +24,8 @@ foreach(['fajr','isha'] as $slot){
   if($now<$at){echo "$slot: not yet ({$times[$slot]})\n";continue;}
   if($now>$end){echo "$slot: window passed\n";continue;}
   [$subj,$html,$text]=build_digest($data,$today,$slot==='isha'?'isha':'fajr',$s['url']);
-  $ok=send_mail_html($s['email'],$s['from']?:('noreply@'.($_SERVER['HTTP_HOST']??'localhost')),$subj,$html,$text);
-  echo "$slot: ".($ok?'sent':'mail() failed')."\n";
+  [$ok,$err]=send_mail_html($s['email'],$s,$subj,$html,$text);
+  echo "$slot: ".($ok?'sent':'FAILED: '.$err)."\n";
   if($ok)$sent[$today][$slot]=time();
 }
 file_put_contents(SENT_FILE,json_encode($sent));

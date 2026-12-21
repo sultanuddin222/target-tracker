@@ -63,7 +63,7 @@ define('SENT_FILE', __DIR__.'/data/sent-'.DATA_TOKEN.'.json');
 function settings_load(){
   $j=is_file(SETTINGS_FILE)?json_decode(file_get_contents(SETTINGS_FILE),true):null;
   if(!is_array($j))$j=[];
-  $j+=['email'=>'','city'=>'Karachi','country'=>'Pakistan','tz'=>'Asia/Karachi','method'=>1,'fajr'=>true,'isha'=>true,'key'=>'','from'=>'','url'=>''];
+  $j+=['email'=>'','city'=>'Karachi','country'=>'Pakistan','tz'=>'Asia/Karachi','method'=>1,'fajr'=>true,'isha'=>true,'key'=>'','from'=>'','url'=>'','smtp_host'=>'','smtp_port'=>465,'smtp_secure'=>'ssl','smtp_user'=>'','smtp_pass'=>'','smtp_from'=>''];
   if($j['key']===''){$j['key']=bin2hex(random_bytes(12));settings_save($j);}
   return $j;
 }
@@ -127,9 +127,71 @@ function build_digest($data,$today,$kind,$siteUrl=''){
   $h.='</div>';
   return [$subject,$h,$t];
 }
-function send_mail_html($to,$from,$subject,$html,$text){
+// ---------- sending: SMTP if configured, otherwise PHP mail() ----------
+function smtp_read($fp){
+  $resp='';
+  while(($line=fgets($fp,1024))!==false){$resp.=$line;if(strlen($line)<4||$line[3]!=='-')break;}
+  return $resp;
+}
+function smtp_cmd($fp,$cmd,$expect){
+  if($cmd!==null)fwrite($fp,$cmd."\r\n");
+  $r=smtp_read($fp);
+  if($r===''||!in_array((int)substr($r,0,3),(array)$expect,true))throw new Exception(trim($r)?:'No reply from the mail server');
+  return $r;
+}
+// Plain-PHP SMTP client. Returns [true,''] or [false,'readable error'].
+function smtp_send($c,$to,$subject,$html,$text){
+  $host=$c['smtp_host'];$port=(int)$c['smtp_port'];$sec=$c['smtp_secure'];
+  $from=$c['smtp_from']?:$c['smtp_user'];
+  $fp=null;
+  try{
+    $ctx=stream_context_create(['ssl'=>['verify_peer'=>true,'verify_peer_name'=>true,'SNI_enabled'=>true,'peer_name'=>$host]]);
+    $addr=($sec==='ssl'?'ssl://':'tcp://').$host.':'.$port;
+    $fp=@stream_socket_client($addr,$en,$es,15,STREAM_CLIENT_CONNECT,$ctx);
+    if(!$fp)throw new Exception("Could not connect to $host on port $port ($es). Check the host, port and security setting.");
+    stream_set_timeout($fp,20);
+    smtp_cmd($fp,null,220);
+    $me=preg_replace('/[^a-z0-9.-]/i','',explode('@',$from)[1]??'localhost')?:'localhost';
+    smtp_cmd($fp,'EHLO '.$me,250);
+    if($sec==='tls'){
+      smtp_cmd($fp,'STARTTLS',220);
+      if(!@stream_socket_enable_crypto($fp,true,STREAM_CRYPTO_METHOD_TLS_CLIENT))throw new Exception('Could not start a secure (TLS) connection. Try port 465 with SSL.');
+      smtp_cmd($fp,'EHLO '.$me,250);
+    }
+    if($c['smtp_user']!==''){
+      try{
+        smtp_cmd($fp,'AUTH LOGIN',334);smtp_cmd($fp,base64_encode($c['smtp_user']),334);smtp_cmd($fp,base64_encode($c['smtp_pass']),235);
+      }catch(Exception $e){
+        $m=$e->getMessage();
+        if(preg_match('/^(535|534|530)/',$m))throw new Exception('The mail server refused the login ('.$m.'). Check the username and password.');
+        throw $e;
+      }
+    }
+    smtp_cmd($fp,'MAIL FROM:<'.$from.'>',250);
+    smtp_cmd($fp,'RCPT TO:<'.$to.'>',[250,251]);
+    smtp_cmd($fp,'DATA',354);
+    $b='tt'.bin2hex(random_bytes(8));
+    $dom=explode('@',$from)[1]??'localhost';
+    $msg="Date: ".date('r')."\r\nFrom: Target Tracker <$from>\r\nTo: <$to>\r\nSubject: =?UTF-8?B?".base64_encode($subject)."?=\r\nMessage-ID: <".bin2hex(random_bytes(8))."@$dom>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"$b\"\r\n\r\n";
+    $msg.="--$b\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n".chunk_split(base64_encode($text))."\r\n--$b\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n".chunk_split(base64_encode($html))."\r\n--$b--\r\n";
+    fwrite($fp,$msg."\r\n.\r\n");
+    $r=smtp_read($fp);
+    if((int)substr($r,0,3)!==250)throw new Exception(trim($r)?:'The server did not accept the message');
+    @fwrite($fp,"QUIT\r\n");@fclose($fp);
+    return [true,''];
+  }catch(Exception $e){
+    if(is_resource($fp))@fclose($fp);
+    return [false,$e->getMessage()];
+  }
+}
+function smtp_configured($s){return $s['smtp_host']!==''&&$s['smtp_user']!==''&&$s['smtp_pass']!=='';}
+// Returns [bool ok, string error]
+function send_mail_html($to,$s,$subject,$html,$text){
+  if(smtp_configured($s))return smtp_send($s,$to,$subject,$html,$text);
+  $from=$s['from']?:'noreply@localhost';
   $b='tt'.bin2hex(random_bytes(8));
   $headers="From: Target Tracker <$from>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"$b\"";
   $body="--$b\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n$text\r\n--$b\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n$html\r\n--$b--";
-  return @mail($to,'=?UTF-8?B?'.base64_encode($subject).'?=',$body,$headers);
+  $ok=@mail($to,'=?UTF-8?B?'.base64_encode($subject).'?=',$body,$headers);
+  return [$ok,$ok?'':'The server mail() function could not send it. Set up SMTP in Settings.'];
 }

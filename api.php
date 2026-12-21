@@ -9,7 +9,7 @@ if($_SERVER['REQUEST_METHOD']==='GET'&&isset($_GET['prayer'])){
   if(!$r){http_response_code(502);echo json_encode(['error'=>'lookup']);exit;}
   echo json_encode(['date'=>$today,'timings'=>$r['all'],'tz'=>$r['tz']?:$st['tz'],'city'=>$st['city'],'country'=>$st['country']]);exit;
 }
-if($_SERVER['REQUEST_METHOD']==='GET'&&isset($_GET['settings'])){$st=settings_load();echo json_encode($st);exit;}
+if($_SERVER['REQUEST_METHOD']==='GET'&&isset($_GET['settings'])){$st=settings_load();$st['smtp_pass_set']=$st['smtp_pass']!=='';unset($st['smtp_pass']);echo json_encode($st);exit;}
 if($_SERVER['REQUEST_METHOD']==='GET'){$d=load_data($rev);echo json_encode(['rev'=>$rev,'data'=>$d]);exit;}
 if($_SERVER['REQUEST_METHOD']!=='POST'||!hash_equals($_SESSION['csrf']??'',$_SERVER['HTTP_X_CSRF']??'')){http_response_code(403);echo '{"error":"csrf"}';exit;}
 $in=json_decode(file_get_contents('php://input'),true);
@@ -39,6 +39,17 @@ if(is_array($in)&&in_array($in['action']??'',['settings_save','test_mail'],true)
       if(!empty($r['tz'])&&in_array($r['tz'],timezone_identifiers_list(),true))$st['tz']=$r['tz'];}
     $h=preg_replace('/^www\./','',preg_replace('/:\d+$/','',$_SERVER['HTTP_HOST']??''));
     if($h&&preg_match('/^[a-z0-9.-]+$/i',$h)){$st['from']='noreply@'.$h;$st['url']=(cookie_secure()?'https':'http').'://'.($_SERVER['HTTP_HOST']??'').rtrim(dirname($_SERVER['SCRIPT_NAME']),'/').'/';}
+    // SMTP
+    if(isset($in['smtp_host'])){
+      $sh=trim((string)$in['smtp_host']);if($sh!==''&&!preg_match('/^[a-z0-9.-]+$/i',$sh)){http_response_code(400);echo '{"error":"smtphost"}';exit;}
+      $sp=(int)($in['smtp_port']??465);if($sp<1||$sp>65535){http_response_code(400);echo '{"error":"smtpport"}';exit;}
+      $ss=(string)($in['smtp_secure']??'ssl');if(!in_array($ss,['ssl','tls','none'],true))$ss='ssl';
+      $su=trim((string)($in['smtp_user']??''));$sf=trim((string)($in['smtp_from']??''));
+      if($sf!==''&&!filter_var($sf,FILTER_VALIDATE_EMAIL)){http_response_code(400);echo '{"error":"smtpfrom"}';exit;}
+      $st['smtp_host']=$sh;$st['smtp_port']=$sp;$st['smtp_secure']=$ss;$st['smtp_user']=$su;$st['smtp_from']=$sf;
+      if(isset($in['smtp_pass'])&&$in['smtp_pass']!=='')$st['smtp_pass']=(string)$in['smtp_pass'];
+      if(!empty($in['smtp_clear']))$st['smtp_pass']='';
+    }
     settings_save($st);
     echo json_encode(['ok'=>true]);exit;
   }
@@ -46,8 +57,8 @@ if(is_array($in)&&in_array($in['action']??'',['settings_save','test_mail'],true)
   load_data($rv);$d=load_data($rv);
   $tzo=new DateTimeZone($st['tz']?:'Asia/Karachi');$today=(new DateTime('now',$tzo))->format('Y-m-d');
   [$subj,$html,$text]=build_digest($d,$today,'fajr',$st['url']);
-  $ok=send_mail_html($st['email'],$st['from']?:'noreply@localhost','[Test] '.$subj,$html,$text);
-  echo json_encode(['ok'=>$ok]);exit;
+  [$ok,$err]=send_mail_html($st['email'],$st,'[Test] '.$subj,$html,$text);
+  echo json_encode(['ok'=>$ok,'error_text'=>$err,'via'=>smtp_configured($st)?'smtp':'mail']);exit;
 }
 if(!is_array($in)||!isset($in['data']['items'])||!is_array($in['data']['items'])){http_response_code(400);echo '{"error":"bad"}';exit;}
 $dir=dirname(DATA_FILE);if(!is_dir($dir))mkdir($dir,0750,true);

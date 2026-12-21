@@ -129,6 +129,15 @@ dialog input,dialog select{width:100%}
 <div id="emMsg" class="hint"></div>
 <label>Cron job: add this once in your hosting panel and run it every 10 minutes</label>
 <div class="cron" id="emCron"></div></section>
+<section><h3>Email server (SMTP)</h3>
+<div class="hint">Used to send the digest and test emails. Your password is stored only on your server, in a private file that is not part of the code on GitHub, and is never shown again.</div>
+<div class="g2"><div><label>SMTP host</label><input id="smH" placeholder="mail.example.com"></div><div><label>Port</label><input id="smP" type="number" placeholder="465"></div></div>
+<label>Security</label><select id="smS"><option value="ssl">SSL (port 465)</option><option value="tls">TLS / STARTTLS (port 587)</option><option value="none">None (not recommended)</option></select>
+<label>Username (full email address)</label><input id="smU" autocomplete="off" placeholder="you@example.com">
+<label>Password</label><input id="smW" type="password" autocomplete="new-password" placeholder="">
+<label>From address (leave empty to use the username)</label><input id="smF" type="email">
+<div class="btnrow"><button class="primary" id="smOk" type="button">Save SMTP settings</button><button id="smTest" type="button">Save &amp; send test email</button><button id="smClr" type="button">Remove saved password</button></div>
+<div id="smMsg" class="hint"></div></section>
 <section><h3>Account</h3>
 <label>Current password</label><input type="password" id="pwC" autocomplete="current-password">
 <label>New password (min 8 characters)</label><input type="password" id="pwN" autocomplete="new-password">
@@ -337,7 +346,7 @@ let setLoaded=null;
 async function showSettings(){
   $('mainView').style.display='none';$('settingsView').style.display='';location.hash='settings';
   const s=await fetch('api.php?settings=1').then(r=>r.json()).catch(()=>null);if(!s){$('locMsg').textContent='Could not load settings.';return}
-  setLoaded=s;$('emA').value=s.email||'';$('emC').value=s.city;$('emK').value=s.country;$('emT').value=s.tz;$('emM').value=String(s.method);$('emF').checked=!!s.fajr;$('emI').checked=!!s.isha;
+  setLoaded=s;$('emA').value=s.email||'';$('emC').value=s.city;$('emK').value=s.country;$('emT').value=s.tz;$('emM').value=String(s.method);$('emF').checked=!!s.fajr;$('emI').checked=!!s.isha;$('smH').value=s.smtp_host||'';$('smP').value=s.smtp_port||465;$('smS').value=s.smtp_secure||'ssl';$('smU').value=s.smtp_user||'';$('smF').value=s.smtp_from||'';$('smW').value='';$('smW').placeholder=s.smtp_pass_set?'Saved. Type to replace.':'Enter your mailbox password';$('smMsg').textContent='';
   const u=new URL('digest.php',location.href);u.searchParams.set('key',s.key);$('emCron').textContent='curl -s "'+u.href+'" >/dev/null';
   $('locMsg').textContent='';$('emMsg').textContent='';$('pwE').textContent='';loadPrayer()}
 function hideSettings(){$('settingsView').style.display='none';$('mainView').style.display='';history.replaceState(null,'',location.pathname+location.search)}
@@ -347,16 +356,20 @@ async function loadPrayer(){const box=$('prayer');box.textContent='';
   const j=await r.json();const names={Fajr:'Fajr',Sunrise:'Sunrise',Dhuhr:'Dhuhr',Asr:'Asr',Maghrib:'Maghrib',Isha:'Isha'};
   Object.keys(names).forEach(k=>{const d=document.createElement('div');if(k==='Fajr'||k==='Isha')d.className='key';const sm=document.createElement('small');sm.textContent=names[k]+(k==='Fajr'?' · morning email':k==='Isha'?' · evening email':'');const b=document.createElement('b');b.textContent=j.timings[k];d.append(sm,b);box.append(d)});
   const f=document.createElement('div');f.className='hint';f.style.cssText='grid-column:1/-1;border:0;text-align:left';f.textContent='Today in '+j.city+', '+j.country+' ('+j.tz+'), '+j.date;box.append(f);return true}
-const setBody=()=>({email:$('emA').value.trim(),city:$('emC').value.trim(),country:$('emK').value.trim(),tz:$('emT').value.trim(),method:+$('emM').value,fajr:$('emF').checked,isha:$('emI').checked,
+const setBody=()=>({email:$('emA').value.trim(),city:$('emC').value.trim(),country:$('emK').value.trim(),tz:$('emT').value.trim(),method:+$('emM').value,fajr:$('emF').checked,isha:$('emI').checked,smtp_host:$('smH').value.trim(),smtp_port:+$('smP').value||465,smtp_secure:$('smS').value,smtp_user:$('smU').value.trim(),smtp_from:$('smF').value.trim(),smtp_pass:$('smW').value,
   placeChanged:!!setLoaded&&($('emC').value.trim()!==setLoaded.city||$('emK').value.trim()!==setLoaded.country||+$('emM').value!==+setLoaded.method)});
 async function setSave(msgEl){const body=setBody();const r=await fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify({action:'settings_save',...body})});
-  if(r.ok){const s=await fetch('api.php?settings=1').then(x=>x.json());setLoaded=s;$('emT').value=s.tz;return true}
-  const j=await r.json().catch(()=>({}));msgEl.textContent=j.error==='email'?'That email address looks wrong.':j.error==='tz'?'Unknown time zone. Use a name like Asia/Karachi.':j.error==='place'?'Could not find prayer times for that city and country. Check the spelling.':'Could not save.';return false}
+  if(r.ok){const s=await fetch('api.php?settings=1').then(x=>x.json());setLoaded=s;$('emT').value=s.tz;$('smW').value='';$('smW').placeholder=s.smtp_pass_set?'Saved. Type to replace.':'Enter your mailbox password';return true}
+  const j=await r.json().catch(()=>({}));msgEl.textContent=j.error==='email'?'That email address looks wrong.':j.error==='tz'?'Unknown time zone. Use a name like Asia/Karachi.':j.error==='smtphost'?'The SMTP host looks wrong.':j.error==='smtpport'?'The SMTP port looks wrong.':j.error==='smtpfrom'?'The From address looks wrong.':j.error==='place'?'Could not find prayer times for that city and country. Check the spelling.':'Could not save.';return false}
 $('locSave').onclick=async()=>{$('locMsg').textContent='Saving…';if(await setSave($('locMsg'))){$('locMsg').textContent='Saved.';loadPrayer()}};
 $('emOk').onclick=async()=>{$('emMsg').textContent='Saving…';if(await setSave($('emMsg')))$('emMsg').textContent='Saved.'};
-$('emTest').onclick=async()=>{$('emMsg').textContent='Saving and sending…';if(!await setSave($('emMsg')))return;
+async function sendTest(){
   const r=await fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify({action:'test_mail'})});const j=await r.json().catch(()=>({}));
-  $('emMsg').textContent=r.ok&&j.ok?'Test email sent. Check your inbox (and spam).':j.error==='noemail'?'Enter your email address first.':'The server could not send the email.'};
+  return r.ok&&j.ok?'Test email sent'+(j.via==='smtp'?' through your SMTP server':'')+'. Check your inbox (and spam).':j.error==='noemail'?'Enter your "Send digests to" email address first.':'Not sent: '+(j.error_text||'the server could not send the email.')};
+$('emTest').onclick=async()=>{$('emMsg').textContent='Saving and sending…';if(!await setSave($('emMsg')))return;$('emMsg').textContent=await sendTest()};
+$('smOk').onclick=async()=>{$('smMsg').textContent='Saving…';if(await setSave($('smMsg')))$('smMsg').textContent='Saved.'};
+$('smTest').onclick=async()=>{$('smMsg').textContent='Saving and sending…';if(!await setSave($('smMsg')))return;$('smMsg').textContent=await sendTest()};
+$('smClr').onclick=async()=>{const r=await fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify({action:'settings_save',...setBody(),smtp_pass:'',smtp_clear:true})});if(r.ok){const s=await fetch('api.php?settings=1').then(x=>x.json());setLoaded=s;$('smW').placeholder='Enter your mailbox password';$('smMsg').textContent='Saved password removed.'}};
 
 if(location.hash==='#settings')showSettings();
 render();checkAlerts();setInterval(updateBell,60000);
