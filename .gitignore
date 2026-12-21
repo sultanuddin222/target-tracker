@@ -1,4 +1,5 @@
 config.php
-data/targets-*
-data/auth-*
+data/*
+!data/.htaccess
+!data/index.php
 .ftp-deploy-sync-state.json

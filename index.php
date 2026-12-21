@@ -51,6 +51,12 @@ main{max-width:1280px;margin:16px auto;padding:0 16px 80px}
 .chk{width:20px;height:20px;border-radius:50%;border:2px solid var(--todo);padding:0;flex:none;display:grid;place-items:center;font-size:12px;line-height:1;background:none;color:#fff}
 .row.done .chk{background:var(--done);border-color:var(--done)}
 .row{cursor:pointer}.row.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.bell{position:relative}.bell i{position:absolute;top:-6px;right:-6px;background:var(--blocked);color:#fff;border-radius:999px;font-size:11px;font-style:normal;padding:0 5px;min-width:18px;text-align:center}
+#banner{display:none;max-width:1280px;margin:10px auto 0;padding:0 16px}#banner div{background:#fef3c7;color:#78350f;border:1px solid #fcd34d;border-radius:10px;padding:8px 12px;display:flex;gap:10px;align-items:center}
+#banner span{flex:1}
+.ng h4{margin:14px 0 4px;font-size:13px}.ng .ni{padding:6px 8px;border:1px solid var(--line);border-radius:8px;margin:4px 0;cursor:pointer;font-size:14px}.ng .ni:hover{border-color:var(--accent)}.ng small{color:var(--mute)}
+.hint{font-size:12px;color:var(--mute);margin-top:3px}.hint button{border:0;background:none;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;font-size:12px}
+.cron{font-family:ui-monospace,monospace;font-size:12px;word-break:break-all;background:var(--bg);padding:8px;border-radius:8px;user-select:all}
 .hasnote{font-size:12px;color:var(--mute)}
 @media(max-width:860px){.layout{grid-template-columns:1fr}#panel{display:none}#panel.open{display:block;position:fixed;inset:60px 8px 8px;z-index:20;max-height:none;box-shadow:0 10px 40px #0007}#panel .closeP{display:inline-block}}
 .summary{color:var(--mute);font-size:13px;margin-bottom:10px}
@@ -67,7 +73,7 @@ ul ul{margin-left:22px;border-left:2px solid var(--line);padding-left:10px}
 .prog{font-size:12px;color:var(--mute);white-space:nowrap}
 .bar2{width:50px;height:5px;background:var(--line);border-radius:3px;overflow:hidden}
 .bar2 i{display:block;height:100%;background:var(--done)}
-.due{font-size:12px;color:var(--mute)}.due.late{color:var(--blocked);font-weight:600}
+.due{font-size:12px;color:var(--mute);white-space:nowrap}.due.late{color:var(--blocked);font-weight:600}.due.soon{color:var(--hold);font-weight:600}
 .acts{display:flex;gap:2px;opacity:.35;transition:.15s}
 .acts button{border:0;background:none;padding:2px 6px;color:var(--mute)}
 .acts button:hover{color:var(--accent)}
@@ -94,10 +100,13 @@ dialog input,dialog select{width:100%}
 <input id="q" placeholder="Search…">
 <select id="ft"><option value="">All skills</option></select>
 <button id="sk">Skills</button>
+<button id="bell" class="bell" title="Deadlines">🔔<i id="bellN" style="display:none">0</i></button>
+<button id="em" title="Email digests">✉ Email</button>
 <button class="primary" id="add">+ Target</button>
 <button id="pw">Password</button>
 <a href="index.php?logout=1" style="color:var(--mute);font-size:13px">Log out</a>
 </div></header>
+<div id="banner"><div><span id="bannerT"></span><button id="bannerV">View</button><button id="bannerX">Dismiss</button></div></div>
 <main><div class="layout"><div><div class="summary" id="sum"></div><div class="tabs" id="tabs"></div><div id="tree"></div></div><aside id="panel"></aside></div></main>
 
 <dialog id="dPw"><form method="dialog" id="fPw"><b>Change password</b>
@@ -106,6 +115,19 @@ dialog input,dialog select{width:100%}
 <label>Repeat new password</label><input type="password" id="pwR" autocomplete="new-password">
 <div id="pwE" style="color:var(--blocked);font-size:13px;margin-top:6px"></div>
 <div class="dlgbtn"><button type="button" data-cancel>Cancel</button><button class="primary" id="pwOk" value="ok">Change</button></div></form></dialog>
+<dialog id="dNo"><b>Deadlines</b><div id="noList" class="ng"></div>
+<div class="dlgbtn"><button type="button" id="noPerm">Enable browser alerts</button><button type="button" data-cancel>Close</button></div></dialog>
+<dialog id="dEm"><form method="dialog" id="fEm"><b>Email digests</b>
+<div class="hint">A summary of overdue, due and in-progress targets is emailed after Fajr (start of day) and after Isha (end of day).</div>
+<label>Send to (email)</label><input type="email" id="emA" placeholder="you@example.com">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label>City</label><input id="emC"></div><div><label>Country</label><input id="emK"></div></div>
+<label>Time zone</label><input id="emT" placeholder="Asia/Karachi">
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="emF" style="width:auto"> Morning email at Fajr</label>
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="emI" style="width:auto"> Evening email at Isha</label>
+<div id="emMsg" class="hint"></div>
+<label>Cron job (set this up once in your hosting panel, run every 10 minutes)</label>
+<div class="cron" id="emCron"></div>
+<div class="dlgbtn"><button type="button" data-cancel>Close</button><button type="button" id="emTest">Send test email</button><button class="primary" id="emOk" value="ok">Save</button></div></form></dialog>
 <dialog id="dSk"><b>Skills / tools</b>
 <div style="color:var(--mute);font-size:13px;margin-top:4px">Rename, add or delete. Deleting removes the skill from every target.</div>
 <div id="skList"></div>
@@ -142,10 +164,18 @@ function find(list,id,parent){for(const n of list){if(n.id===id)return{n,list,pa
 function stats(n){if(!n.kids.length)return{d:n.status==='done'?1:0,t:1};let d=0,t=0;n.kids.forEach(k=>{const s=stats(k);d+=s.d;t+=s.t});return{d,t}}
 const skName=id=>(data.skills.find(x=>x.id===id)||{}).name||'';
 let tab='',selId=null;
+const pad=x=>String(x).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const todayStr=()=>ymd(new Date());
+const addDays=(s,k)=>{const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+k);return ymd(d)};
+const dayDiff=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5);
+function recalc(n){if(n.start&&+n.days>0&&!n.dueManual)n.due=addDays(n.start,+n.days)}
+function dueInfo(n){if(!n.due)return null;if(n.status==='done')return{t:n.due,c:''};const d=dayDiff(todayStr(),n.due);
+  if(d<0)return{t:n.due+' · overdue '+(-d)+'d',c:' late'};if(d===0)return{t:n.due+' · due today',c:' late'};if(d<=2)return{t:n.due+' · in '+d+'d',c:' soon'};return{t:n.due,c:''}}
 function matches(n,q,f){const ft=$('ft').value;const tg=(n.tags||[]).map(skName).join(' ').toLowerCase();const self=(!q||n.title.toLowerCase().includes(q)||n.note.toLowerCase().includes(q)||tg.includes(q))&&(!f||n.status===f)&&(!ft||(n.tags||[]).includes(ft));return self||n.kids.some(k=>matches(k,q,f))}
 function renderSummary(){
   let all=0,done=0,doing=0,blocked=0;(function w(a){a.forEach(n=>{all++;if(n.status==='done')done++;if(n.status==='doing')doing++;if(n.status==='blocked')blocked++;w(n.kids)})})(data.items);
-  $('sum').textContent=`${all} items · ${done} done · ${doing} in progress · ${blocked} blocked`+(saveMsg?' · '+saveMsg:'');
+  updateBell();$('sum').textContent=`${all} items · ${done} done · ${doing} in progress · ${blocked} blocked`+(saveMsg?' · '+saveMsg:'');
 }
 function renderTabs(){
   const cnt={};let all=0;(function w(a){a.forEach(n=>{all++;cnt[n.status]=(cnt[n.status]||0)+1;w(n.kids)})})(data.items);
@@ -181,7 +211,7 @@ function list(items,q,f,filt){
     sel.onchange=()=>{setStatus(n,sel.value);render()};
     row.append(tw,dot,t);
     if((n.tags||[]).length){const c=document.createElement('span');c.className='chips';n.tags.forEach(id=>{const nm=skName(id);if(!nm)return;const b=document.createElement('span');b.className='chip';b.textContent=nm;b.title='Filter by '+nm;b.onclick=()=>{$('ft').value=id;render()};c.append(b)});row.append(c)}
-    if(n.due){const d=document.createElement('span');d.className='due'+(n.due<new Date().toISOString().slice(0,10)&&n.status!=='done'?' late':'');d.textContent=n.due;row.append(d)}
+    const di=dueInfo(n);if(di){const d=document.createElement('span');d.className='due'+di.c;d.textContent=di.t;row.append(d)}
     if(n.kids.length){const p=document.createElement('span');p.className='prog';p.textContent=s.d+'/'+s.t;const b=document.createElement('span');b.className='bar2';b.innerHTML='<i style="width:'+Math.round(s.d/s.t*100)+'%"></i>';row.append(p,b)}
     row.append(sel);
     const acts=document.createElement('div');acts.className='acts';
@@ -205,9 +235,19 @@ function renderPanel(){
   title.oninput=()=>{if(title.value.trim()){n.title=title.value;save();render(true)}};
   const stSel=el('select',{id:'pS'});for(const k in ST)stSel.add(new Option(ST[k][0],k));stSel.value=n.status;
   stSel.onchange=()=>{setStatus(n,stSel.value);render()};
-  const due=el('input',{id:'pD',type:'date',value:n.due||''});due.oninput=()=>{n.due=due.value;save();render(true)};
+  const due=el('input',{id:'pD',type:'date',value:n.due||''});
+  const start=el('input',{id:'pSt',type:'date',value:n.start||''});
+  const days=el('input',{id:'pDays',type:'number',min:'1',step:'1',placeholder:'e.g. 2',value:n.days||''});
+  const hint=el('div',{className:'hint'});
+  const upd=()=>{hint.textContent='';if(n.dueManual){hint.append('Deadline set manually. ');if(n.start&&+n.days>0){const r=el('button',{type:'button',textContent:'Reset to start + days'});r.onclick=()=>{n.dueManual=false;recalc(n);due.value=n.due||'';save();upd();render(true)};hint.append(r)}}else if(n.start&&+n.days>0)hint.textContent='Deadline = start date + days'};
+  const reflect=()=>{recalc(n);due.value=n.due||'';save();upd();render(true)};
+  start.oninput=()=>{n.start=start.value;reflect()};
+  days.oninput=()=>{n.days=days.value?Math.max(1,Math.floor(+days.value)):'';reflect()};
+  due.oninput=()=>{n.due=due.value;n.dueManual=!!due.value&&true;if(!due.value)n.dueManual=false;save();upd();render(true)};
+  upd();
   P.append(close,crumb,title,
-    el('div',{className:'two'},el('div',{},el('label',{textContent:'Status'}),stSel),el('div',{},el('label',{textContent:'Due date'}),due)));
+    el('div',{className:'two'},el('div',{},el('label',{textContent:'Status'}),stSel),el('div',{},el('label',{textContent:'Start date'}),start)),
+    el('div',{className:'two'},el('div',{},el('label',{textContent:'Work length (days)'}),days),el('div',{},el('label',{textContent:'Deadline'}),due)),hint);
   // progress
   if(n.kids.length){const s=stats(n);P.append(el('label',{textContent:'Progress'}),el('div',{className:'prog',textContent:s.d+' of '+s.t+' sub-targets done ('+Math.round(s.d/s.t*100)+'%)'}))}
   // skills
@@ -264,7 +304,39 @@ $('pwOk').onclick=async e=>{e.preventDefault();
   const r=await fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify({action:'password',current:$('pwC').value,new:$('pwN').value})});
   if(r.ok){$('dPw').close();alert2('Password changed. Other devices will need to log in again.')}
   else{const j=await r.json().catch(()=>({}));$('pwE').textContent=j.error==='wrong'?'Current password is wrong.':'Could not change the password.'}};
-render();
+// ---- deadline notifications
+function dueLists(){const L={over:[],today:[],soon:[]};const t=todayStr();(function w(a,p){a.forEach(n=>{const path=[...p,n.title];if(n.status!=='done'&&n.due){const d=dayDiff(t,n.due);const it={n,path:path.join(' › '),d};if(d<0)L.over.push(it);else if(d===0)L.today.push(it);else if(d<=2)L.soon.push(it)}w(n.kids,path)})})(data.items,[]);return L}
+function updateBell(){const L=dueLists(),c=L.over.length+L.today.length+L.soon.length;const b=$('bellN');b.textContent=c;b.style.display=c?'':'none';return{L,c}}
+function drawNo(){const{L,c}=updateBell(),box=$('noList');box.textContent='';
+  if(!c){box.innerHTML='<div class="ph">Nothing overdue or due in the next 2 days. 🎉</div>';return}
+  [['Overdue',L.over,'var(--blocked)'],['Due today',L.today,'var(--hold)'],['Due in the next 2 days',L.soon,'var(--ink)']].forEach(([t,a,col])=>{if(!a.length)return;
+    const h=document.createElement('h4');h.textContent=t+' ('+a.length+')';h.style.color=col;box.append(h);
+    a.forEach(x=>{const d=document.createElement('div');d.className='ni';d.textContent=x.path;const sm=document.createElement('small');sm.textContent='  '+x.n.due+(x.d<0?' · '+(-x.d)+'d late':'');d.append(sm);
+      d.onclick=()=>{selId=x.n.id;(function o(a){a.forEach(k=>{if(find(k.kids,x.n.id))k.open=true;o(k.kids)})})(data.items);$('dNo').close();render()};box.append(d)})})}
+$('bell').onclick=()=>{drawNo();$('noPerm').style.display=('Notification' in window&&Notification.permission==='default')?'':'none';$('dNo').showModal()};
+$('noPerm').onclick=async()=>{try{await Notification.requestPermission()}catch(e){}$('noPerm').style.display='none'};
+function checkAlerts(){const{L,c}=updateBell();if(!c)return;const key='tt-alert-'+todayStr();let seen=false;try{seen=localStorage.getItem(key)}catch(e){}
+  const txt=L.over.length+' overdue, '+L.today.length+' due today, '+L.soon.length+' due soon';
+  if(!seen){$('bannerT').textContent='⏰ '+txt;$('banner').style.display='block';
+    try{if('Notification' in window&&Notification.permission==='granted')new Notification('Target Tracker',{body:txt})}catch(e){}}}
+$('bannerV').onclick=()=>{$('banner').style.display='none';drawNo();$('dNo').showModal()};
+$('bannerX').onclick=()=>{$('banner').style.display='none';try{localStorage.setItem('tt-alert-'+todayStr(),'1')}catch(e){}};
+// ---- email digest settings
+$('em').onclick=async()=>{$('emMsg').textContent='';
+  const s=await fetch('api.php?settings=1').then(r=>r.json()).catch(()=>null);if(!s){return alert2('Could not load settings.')}
+  $('emA').value=s.email||'';$('emC').value=s.city;$('emK').value=s.country;$('emT').value=s.tz;$('emF').checked=!!s.fajr;$('emI').checked=!!s.isha;
+  const u=new URL('digest.php',location.href);u.searchParams.set('key',s.key);
+  $('emCron').textContent='curl -s "'+u.href+'" >/dev/null';
+  $('dEm').showModal()};
+const emBody=()=>({email:$('emA').value.trim(),city:$('emC').value.trim(),country:$('emK').value.trim(),tz:$('emT').value.trim(),fajr:$('emF').checked,isha:$('emI').checked});
+async function emSave(){const r=await fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify({action:'settings_save',...emBody()})});
+  if(r.ok)return true;const j=await r.json().catch(()=>({}));$('emMsg').textContent=j.error==='email'?'That email address looks wrong.':j.error==='tz'?'Unknown time zone. Use a name like Asia/Karachi.':'Could not save.';return false}
+$('emOk').onclick=async e=>{e.preventDefault();if(await emSave()){$('dEm').close();alert2('Saved.')}};
+$('emTest').onclick=async()=>{$('emMsg').textContent='Saving and sending…';if(!await emSave())return;
+  const r=await fetch('api.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':BOOT.csrf},body:JSON.stringify({action:'test_mail'})});const j=await r.json().catch(()=>({}));
+  $('emMsg').textContent=r.ok&&j.ok?'Test email sent. Check your inbox (and spam).':j.error==='noemail'?'Enter your email address first.':'The server could not send the email.'};
+
+render();checkAlerts();setInterval(updateBell,60000);
 </script>
 </body>
 </html>

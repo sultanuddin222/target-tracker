@@ -3,6 +3,7 @@ require __DIR__.'/lib.php';
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
 if(!is_authed()){http_response_code(401);echo '{"error":"auth"}';exit;}
+if($_SERVER['REQUEST_METHOD']==='GET'&&isset($_GET['settings'])){$st=settings_load();echo json_encode($st);exit;}
 if($_SERVER['REQUEST_METHOD']==='GET'){$d=load_data($rev);echo json_encode(['rev'=>$rev,'data'=>$d]);exit;}
 if($_SERVER['REQUEST_METHOD']!=='POST'||!hash_equals($_SESSION['csrf']??'',$_SERVER['HTTP_X_CSRF']??'')){http_response_code(403);echo '{"error":"csrf"}';exit;}
 $in=json_decode(file_get_contents('php://input'),true);
@@ -14,6 +15,27 @@ if(is_array($in)&&($in['action']??'')==='password'){
   $a=auth_load();$a['hash']=password_hash($new,PASSWORD_DEFAULT);$a['tokens']=[];auth_save($a);
   remember_issue(); // keep this device logged in
   echo '{"ok":true}';exit;
+}
+if(is_array($in)&&in_array($in['action']??'',['settings_save','test_mail'],true)){
+  $st=settings_load();
+  if($in['action']==='settings_save'){
+    $em=trim((string)($in['email']??''));
+    if($em!==''&&!filter_var($em,FILTER_VALIDATE_EMAIL)){http_response_code(400);echo '{"error":"email"}';exit;}
+    $tzs=trim((string)($in['tz']??'Asia/Karachi'));
+    if(!in_array($tzs,timezone_identifiers_list(),true)){http_response_code(400);echo '{"error":"tz"}';exit;}
+    $st['email']=$em;$st['city']=substr(trim((string)($in['city']??'Karachi')),0,60);$st['country']=substr(trim((string)($in['country']??'Pakistan')),0,60);
+    $st['tz']=$tzs;$st['fajr']=!empty($in['fajr']);$st['isha']=!empty($in['isha']);
+    $h=preg_replace('/^www\./','',preg_replace('/:\d+$/','',$_SERVER['HTTP_HOST']??''));
+    if($h&&preg_match('/^[a-z0-9.-]+$/i',$h)){$st['from']='noreply@'.$h;$st['url']=(cookie_secure()?'https':'http').'://'.($_SERVER['HTTP_HOST']??'').rtrim(dirname($_SERVER['SCRIPT_NAME']),'/').'/';}
+    settings_save($st);
+    echo json_encode(['ok'=>true]);exit;
+  }
+  if(!filter_var($st['email'],FILTER_VALIDATE_EMAIL)){http_response_code(400);echo '{"error":"noemail"}';exit;}
+  load_data($rv);$d=load_data($rv);
+  $tzo=new DateTimeZone($st['tz']?:'Asia/Karachi');$today=(new DateTime('now',$tzo))->format('Y-m-d');
+  [$subj,$html,$text]=build_digest($d,$today,'fajr',$st['url']);
+  $ok=send_mail_html($st['email'],$st['from']?:'noreply@localhost','[Test] '.$subj,$html,$text);
+  echo json_encode(['ok'=>$ok]);exit;
 }
 if(!is_array($in)||!isset($in['data']['items'])||!is_array($in['data']['items'])){http_response_code(400);echo '{"error":"bad"}';exit;}
 $dir=dirname(DATA_FILE);if(!is_dir($dir))mkdir($dir,0750,true);

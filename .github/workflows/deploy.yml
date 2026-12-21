@@ -44,6 +44,9 @@ jobs:
             config.sample.php
             data/targets-*
             data/auth-*
+            data/settings-*
+            data/sent-*
+            data/prayer-*
           timeout: 60000
 
       - name: Upload via FTP (retry)
@@ -64,4 +67,7 @@ jobs:
             config.sample.php
             data/targets-*
             data/auth-*
+            data/settings-*
+            data/sent-*
+            data/prayer-*
           timeout: 60000
