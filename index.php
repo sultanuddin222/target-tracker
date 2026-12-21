@@ -13,9 +13,14 @@ $authed=is_authed();
 ?><!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>Target Tracker</title>
+<link rel="icon" type="image/svg+xml" href="assets/target-tracker-icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<meta name="theme-color" content="#2f5d50">
 <?php if(!$authed): ?>
 <style>body{display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f5f2;font:15px system-ui}form{background:#fff;padding:28px;border-radius:12px;border:1px solid #e5e2db;width:300px}input,button{width:100%;padding:9px;margin-top:10px;border-radius:8px;border:1px solid #ccc;font:inherit}button{background:#2f5d50;color:#fff;border:0;cursor:pointer}.e{color:#c00;margin-top:8px}</style></head>
-<body><form method="post"><b>🎯 Target Tracker</b><input type="password" name="password" placeholder="Password" autofocus required><label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" name="remember" value="1" checked style="width:auto;margin:0"> Keep me logged in on this device</label><button>Log in</button><?php if($err):?><div class="e"><?=htmlspecialchars($err)?></div><?php endif;?></form></body></html>
+<body><form method="post"><div style="text-align:center;margin-bottom:6px"><img src="assets/target-tracker-icon.svg" alt="" width="64" height="64" style="border-radius:16px;display:block;margin:0 auto 8px"><b>Target Tracker</b></div><input type="password" name="password" placeholder="Password" autofocus required><label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px"><input type="checkbox" name="remember" value="1" checked style="width:auto;margin:0"> Keep me logged in on this device</label><button>Log in</button><?php if($err):?><div class="e"><?=htmlspecialchars($err)?></div><?php endif;?></form></body></html>
 <?php exit; endif; ?>
 <style>
 :root{--bg:#f6f5f2;--card:#fff;--ink:#1f2328;--mute:#6b7280;--line:#e5e2db;--accent:#2f5d50;
@@ -100,7 +105,7 @@ dialog input,dialog select{width:100%}
 </head>
 <body>
 <header><div class="bar">
-<h1>🎯 Targets</h1>
+<h1 style="display:flex;align-items:center;gap:8px"><img src="assets/target-tracker-icon.svg" alt="" width="28" height="28" style="border-radius:7px">Targets</h1>
 <input id="q" placeholder="Search…">
 <select id="ft"><option value="">All skills</option></select>
 <button id="sk">Skills</button>
