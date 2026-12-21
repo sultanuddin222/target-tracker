@@ -26,6 +26,8 @@ jobs:
           php -l config.php
 
       - name: Upload via FTP
+        id: up1
+        continue-on-error: true
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
@@ -42,3 +44,24 @@ jobs:
             config.sample.php
             data/targets-*
             data/auth-*
+          timeout: 60000
+
+      - name: Upload via FTP (retry)
+        if: steps.up1.outcome == 'failure'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          port: ${{ secrets.FTP_PORT }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          server-dir: ${{ vars.FTP_DIR || './' }}
+          exclude: |
+            **/.git*
+            **/.git*/**
+            .github/**
+            README.md
+            config.sample.php
+            data/targets-*
+            data/auth-*
+          timeout: 60000
