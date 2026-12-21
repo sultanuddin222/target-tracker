@@ -110,10 +110,12 @@ function build_digest($data,$today,$kind,$siteUrl=''){
     if(($n['status']??'')==='doing'&&!($diff!==null&&$diff<=3))$buckets['doing'][]=$row;
   }
   $titles=['overdue'=>'Overdue','today'=>'Due today','soon'=>'Due in the next 3 days','doing'=>'In progress'];
-  $label=$kind==='isha'?'Evening (Isha) summary':'Morning (Fajr) plan';
-  $subject=($kind==='isha'?'🌙 ':'🌅 ').$label.': '.count($buckets['overdue']).' overdue, '.count($buckets['today']).' due today';
-  $h='<div style="font-family:system-ui,Arial,sans-serif;max-width:560px"><h2 style="margin:0 0 4px">'.htmlspecialchars($label).'</h2><div style="color:#777;margin-bottom:14px">'.htmlspecialchars($today).'</div>';
-  $t=$label."\n".$today."\n\n";$any=false;
+  $label=$kind==='isha'?'Good evening':'Good morning';
+  $nOver=count($buckets['overdue']);$nToday=count($buckets['today']);
+  $parts=[];if($nOver)$parts[]=$nOver.' overdue';if($nToday)$parts[]=$nToday.' due today';
+  $subject=($kind==='isha'?'Your tasks for tomorrow':'Your tasks for today').($parts?': '.implode(', ',$parts):'');
+  $h='<div style="font-family:system-ui,Arial,sans-serif;max-width:560px"><p style="margin:0 0 12px">'.htmlspecialchars($label).', here is where things stand on '.htmlspecialchars($today).'.</p>';
+  $t=$label.", here is where things stand on ".$today.".\n\n";$any=false;
   foreach($titles as $k=>$ttl){ if(!$buckets[$k])continue;$any=true;
     $h.='<h3 style="margin:16px 0 6px;color:'.($k==='overdue'?'#dc2626':'#222').'">'.$ttl.' ('.count($buckets[$k]).')</h3><ul style="padding-left:18px;margin:0">';$t.=$ttl.' ('.count($buckets[$k]).")\n";
     foreach($buckets[$k] as $r){

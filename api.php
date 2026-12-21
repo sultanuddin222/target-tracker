@@ -57,7 +57,7 @@ if(is_array($in)&&in_array($in['action']??'',['settings_save','test_mail'],true)
   load_data($rv);$d=load_data($rv);
   $tzo=new DateTimeZone($st['tz']?:'Asia/Karachi');$today=(new DateTime('now',$tzo))->format('Y-m-d');
   [$subj,$html,$text]=build_digest($d,$today,'fajr',$st['url']);
-  [$ok,$err]=send_mail_html($st['email'],$st,'[Test] '.$subj,$html,$text);
+  [$ok,$err]=send_mail_html($st['email'],$st,'Test: '.$subj,$html,$text);
   echo json_encode(['ok'=>$ok,'error_text'=>$err,'via'=>smtp_configured($st)?'smtp':'mail']);exit;
 }
 if(!is_array($in)||!isset($in['data']['items'])||!is_array($in['data']['items'])){http_response_code(400);echo '{"error":"bad"}';exit;}
