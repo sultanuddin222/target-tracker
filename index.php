@@ -67,15 +67,15 @@ main{max-width:1280px;margin:16px auto;padding:0 16px 80px}
 .hint{font-size:12px;color:var(--mute);margin-top:3px}.hint button{border:0;background:none;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;font-size:12px}
 .cron{font-family:ui-monospace,monospace;font-size:12px;word-break:break-all;background:var(--bg);padding:8px;border-radius:8px;user-select:all}
 .hasnote{font-size:12px;color:var(--mute)}
-@media(max-width:860px){.layout{grid-template-columns:1fr}#panel{display:none}#panel.open{display:block;position:fixed;inset:60px 8px 8px;z-index:20;max-height:none;box-shadow:0 10px 40px #0007}#panel .closeP{display:inline-block}}
+@media(max-width:860px){.layout{grid-template-columns:minmax(0,1fr)}#panel{display:none}#panel.open{display:block;position:fixed;inset:60px 8px 8px;z-index:20;max-height:none;box-shadow:0 10px 40px #0007}#panel .closeP{display:inline-block}}
 .summary{color:var(--mute);font-size:13px;margin-bottom:10px}
 ul{list-style:none;margin:0;padding:0}
 ul ul{margin-left:22px;border-left:2px solid var(--line);padding-left:10px}
-.row{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 8px;margin:5px 0}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 8px;margin:5px 0}
 .row:hover .acts{opacity:1}
 .tw{width:22px;height:22px;padding:0;border:0;background:none;color:var(--mute)}
 .dot{width:10px;height:10px;border-radius:50%;flex:none}
-.title{flex:1;min-width:0;cursor:text;word-break:break-word}
+.title{flex:1 1 200px;min-width:0;cursor:text;word-break:break-word;overflow-wrap:anywhere}
 .done .title{text-decoration:line-through;color:var(--mute)}
 .title[contenteditable=true]{outline:2px solid var(--accent);border-radius:4px;padding:0 4px}
 .st{font-size:12px;padding:2px 4px;border-radius:6px}
@@ -101,6 +101,54 @@ dialog textarea{width:100%;height:220px;font-family:ui-monospace,monospace;font-
 dialog label{display:block;margin:8px 0 3px;font-size:13px;color:var(--mute)}
 dialog input,dialog select{width:100%}
 .dlgbtn{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+/* mobile / touch */
+@media(hover:none){.acts{opacity:1}}
+@media(max-width:640px){
+body{font-size:15px;-webkit-text-size-adjust:100%}
+input,select,textarea{font-size:16px}
+button{min-height:36px}
+header{position:static;padding:10px 10px}
+.bar{gap:6px}
+h1{font-size:17px;margin:0 6px 0 0}
+#q{flex:1 1 140px;min-width:0}
+header .bar>#ft,header .bar>a{flex:none}
+header .bar>#ft{max-width:46%}
+header .bar>button{padding:6px 10px}
+#saveState{font-size:12px!important}
+main{margin:10px auto;padding:0 10px 80px}
+#banner,#saveBanner>div,#restoreBanner>div{padding-left:0;padding-right:0}
+#saveBanner,#restoreBanner{padding:10px}
+.layout{gap:12px}
+.tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -10px 10px;padding:0 10px 2px}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;padding:6px 12px;white-space:nowrap}
+ul ul{margin-left:8px;padding-left:6px}
+.row{flex-wrap:wrap;gap:6px 8px;padding:8px 8px;align-items:center}
+.tw{width:30px;height:30px;min-height:0;font-size:16px}
+.chk{width:26px;height:26px;min-height:0}
+.title{flex:1 1 calc(100% - 90px);min-width:0;font-size:15px}
+.row .chips{order:5;max-width:100%}
+.row{min-width:0}
+.chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.row .due,.row .prog,.row .hasnote{order:6}
+.row .bar2{order:6;width:44px}
+.row .st{order:7;font-size:14px;padding:4px 6px;min-height:32px;max-width:130px}
+.row .acts{order:8;margin-left:auto;width:100%;flex:0 0 100%;justify-content:flex-end;gap:4px;border-top:1px solid var(--line);padding-top:4px}
+.acts button{min-width:40px;min-height:36px;font-size:16px;padding:4px 8px}
+.note{margin-left:8px}
+#panel.open{position:fixed;inset:0;border-radius:0;border:0;padding:14px;z-index:40;overflow:auto;-webkit-overflow-scrolling:touch}
+#panel .closeP{position:sticky;top:0;float:none;display:block;margin:-4px 0 10px auto;z-index:2}
+#panel textarea{min-height:200px}
+#panel .two{grid-template-columns:1fr}
+#panel input,#panel select,#panel textarea{font-size:16px}
+.sv .g2{grid-template-columns:1fr}
+.sv section{padding:12px}
+#prayer{grid-template-columns:repeat(2,1fr)}
+dialog{width:94vw;max-height:90vh;overflow:auto;padding:14px}
+.dlgbtn{flex-wrap:wrap}
+.dlgbtn button{flex:1 1 auto}
+.skrow{flex-wrap:wrap}
+}
 </style>
 </head>
 <body>
