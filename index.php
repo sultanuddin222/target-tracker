@@ -101,6 +101,9 @@ dialog textarea{width:100%;height:220px;font-family:ui-monospace,monospace;font-
 dialog label{display:block;margin:8px 0 3px;font-size:13px;color:var(--mute)}
 dialog input,dialog select{width:100%}
 .dlgbtn{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+#toast{display:none;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:50;width:max-content;max-width:min(520px,calc(100vw - 20px));align-items:center;gap:12px;background:var(--card);border:1px solid var(--accent);border-radius:10px;padding:8px 12px;box-shadow:0 6px 24px #0004;font-size:14px}
+#toastT{min-width:0;overflow-wrap:anywhere}#toastU{flex:none;color:var(--accent);font-weight:600}
+.arch{display:block;margin:14px auto 0;border:0;background:none;color:var(--accent);font-size:13px}
 /* mobile / touch */
 @media(hover:none){.acts{opacity:1}}
 @media(max-width:640px){
@@ -205,6 +208,7 @@ dialog{width:94vw;max-height:90vh;overflow:auto;padding:14px}
 </div></main>
 <main id="mainView"><div class="layout"><div><div class="summary" id="sum"></div><div class="tabs" id="tabs"></div><div id="tree"></div></div><aside id="panel"></aside></div></main>
 
+<div id="toast" role="status"><span id="toastT"></span><button id="toastU" type="button">Undo</button></div>
 <dialog id="dNo"><b>Deadlines</b><div id="noList" class="ng"></div>
 <div class="dlgbtn"><button type="button" id="noPerm">Enable browser alerts</button><button type="button" data-cancel>Close</button></div></dialog>
 <dialog id="dSk"><b>Skills / tools</b>
@@ -271,15 +275,16 @@ const dayDiff=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00')
 function recalc(n){if(n.start&&+n.days>0&&!n.dueManual)n.due=addDays(n.start,+n.days)}
 function dueInfo(n){if(!n.due)return null;if(n.status==='done')return{t:n.due,c:''};const d=dayDiff(todayStr(),n.due);
   if(d<0)return{t:n.due+' · overdue '+(-d)+'d',c:' late'};if(d===0)return{t:n.due+' · due today',c:' late'};if(d<=2)return{t:n.due+' · in '+d+'d',c:' soon'};return{t:n.due,c:''}}
-function matches(n,q,f){const ft=$('ft').value;const tg=(n.tags||[]).map(skName).join(' ').toLowerCase();const self=(!q||n.title.toLowerCase().includes(q)||n.note.toLowerCase().includes(q)||tg.includes(q))&&(!f||n.status===f)&&(!ft||(n.tags||[]).includes(ft));return self||n.kids.some(k=>matches(k,q,f))}
+// f is the open tab: '' = Active (everything not done), 'done' = Archive. A parent stays visible while anything under it matches.
+function matches(n,q,f){const ft=$('ft').value;const tg=(n.tags||[]).map(skName).join(' ').toLowerCase();const self=(!q||n.title.toLowerCase().includes(q)||n.note.toLowerCase().includes(q)||tg.includes(q))&&(f?n.status===f:n.status!=='done')&&(!ft||(n.tags||[]).includes(ft));return self||n.kids.some(k=>matches(k,q,f))}
 function renderSummary(){
   let all=0,done=0,doing=0,blocked=0;(function w(a){a.forEach(n=>{all++;if(n.status==='done')done++;if(n.status==='doing')doing++;if(n.status==='blocked')blocked++;w(n.kids)})})(data.items);
-  updateBell();$('sum').textContent=`${all} items · ${done} done · ${doing} in progress · ${blocked} blocked`+(saveMsg?' · '+saveMsg:'');
+  updateBell();$('sum').textContent=`${all-done} open · ${doing} in progress · ${blocked} blocked · ${done} in archive`+(saveMsg?' · '+saveMsg:'');
 }
 function renderTabs(){
   const cnt={};let all=0;(function w(a){a.forEach(n=>{all++;cnt[n.status]=(cnt[n.status]||0)+1;w(n.kids)})})(data.items);
   const box=$('tabs');box.textContent='';
-  [['','All',all],...Object.entries(ST).map(([k,v])=>[k,v[0],cnt[k]||0])].forEach(([k,l,c])=>{
+  [['','Active',all-(cnt.done||0)],...Object.entries(ST).map(([k,v])=>[k,k==='done'?'Archive':v[0],cnt[k]||0])].forEach(([k,l,c])=>{
     const b=document.createElement('button');b.className='tab'+(tab===k?' on':'');b.append(l+' ');const x=document.createElement('b');x.textContent=c;b.append(x);
     b.onclick=()=>{tab=k;render()};box.append(b)})}
 function render(keepPanel){
@@ -287,17 +292,22 @@ function render(keepPanel){
   renderTabs();
   const root=$('tree');root.textContent='';
   if(!data.items.length){root.innerHTML='<div class="empty">No targets yet. Click “+ Target” to add your first one.</div>'}
-  else root.appendChild(list(data.items,q,f,filt));
+  else{
+    const any=f=>data.items.some(n=>matches(n,q,f));
+    if(any(f))root.appendChild(list(data.items,q,f,filt));
+    else{const e=document.createElement('div');e.className='empty';e.textContent=q||$('ft').value?'Nothing matches here.':f==='done'?'No completed targets yet.':f?'Nothing here.':'All done. Nothing is open right now.';root.append(e)}
+    if(!f&&any('done')){const b=document.createElement('button');b.className='arch';b.type='button';b.textContent=q||$('ft').value?'Completed targets also match. View in Archive →':'View completed targets in Archive →';b.onclick=()=>{tab='done';render()};root.append(b)}
+  }
   renderSummary();
   if(!keepPanel)renderPanel();
 }
 function list(items,q,f,filt){
   const ul=document.createElement('ul');
   items.filter(n=>matches(n,q,f)).forEach(n=>{
-    const li=document.createElement('li'),s=stats(n);
+    const li=document.createElement('li'),s=stats(n),shown=n.kids.some(k=>matches(k,q,f));
     const row=document.createElement('div');row.className='row'+(n.status==='done'?' done':'')+(n.id===selId?' sel':'');
     row.onclick=e=>{if(e.target.closest('button,select,.chip,[contenteditable=true]'))return;selId=n.id;render()};
-    const tw=document.createElement('button');tw.className='tw';tw.textContent=n.kids.length?(n.open||filt?'▾':'▸'):'·';
+    const tw=document.createElement('button');tw.className='tw';tw.textContent=shown?(n.open||filt?'▾':'▸'):'·';
     tw.onclick=e=>{e.stopPropagation();n.open=!n.open;save();render(true)};
     const dot=document.createElement('button');dot.className='chk';dot.title=n.status==='done'?'Mark as not done':'Mark as done';dot.textContent=n.status==='done'?'✓':'';if(n.status!=='done')dot.style.borderColor=ST[n.status][1];
     dot.onclick=e=>{e.stopPropagation();setStatus(n,n.status==='done'?'todo':'done');render()};
@@ -317,11 +327,18 @@ function list(items,q,f,filt){
     [['＋','Add sub-target',()=>addKid(n)],['✎','Open details',()=>{selId=n.id;render()}],['↑','Move up',()=>move(n,-1)],['↓','Move down',()=>move(n,1)],['✕','Delete',()=>del(n)]].forEach(([c,ti,fn])=>{const b=document.createElement('button');b.textContent=c;b.title=ti;b.onclick=fn;acts.append(b)});
     if(n.note){const h=document.createElement('span');h.className='hasnote';h.textContent='📝';h.title='Has details';row.insertBefore(h,row.querySelector('.st'))}
     row.append(acts);li.append(row);
-        if(n.kids.length&&(n.open||filt))li.append(list(n.kids,q,f,filt));
+        if(shown&&(n.open||filt))li.append(list(n.kids,q,f,filt));
     ul.append(li)});
   return ul}
 
-function setStatus(n,v){n.status=v;if(v==='done')(function a(x){x.kids.forEach(k=>{k.status='done';a(k)})})(n);save()}
+function setStatus(n,v){
+  const was=[];(function w(x){was.push([x.id,x.status]);x.kids.forEach(w)})(n);const old=n.status;
+  n.status=v;if(v==='done')(function a(x){x.kids.forEach(k=>{k.status='done';a(k)})})(n);save();
+  if(v==='done'&&old!=='done')toast(n.title,was);else $('toast').style.display='none'}
+// Completed targets leave the Active list at once, so offer a quick way back (also restores each sub-target's own status).
+let toastTimer=null;
+function toast(title,was){$('toastT').textContent='“'+title+'” moved to Archive';$('toast').style.display='flex';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',8000);
+  $('toastU').onclick=()=>{was.forEach(([id,st])=>{const r=find(data.items,id);if(r)r.n.status=st});$('toast').style.display='none';save();render()}}
 function pathOf(id){const out=[];(function w(a,p){for(const n of a){if(n.id===id){out.push(...p,n);return true}if(w(n.kids,[...p,n]))return true}return false})(data.items,[]);return out}
 function renderPanel(){
   const P=$('panel');P.textContent='';P.classList.toggle('open',!!selId);
@@ -374,7 +391,8 @@ async function addKid(n){const t=await ask('New sub-target under “'+n.title+'�
 function ask(m,input,def){return new Promise(res=>{const d=$('dAsk');$('aM').textContent=m;const i=$('aI');i.style.display=input?'':'none';i.value=def||'';d.onclose=()=>res(d.returnValue==='yes'?(input?i.value.trim():true):null);d.showModal();(input?i:d.querySelector('button.primary')).focus()})}
 const alert2=m=>ask(m).then(()=>0);
 async function del(n){const c=(function k(x){return x.kids.reduce((a,y)=>a+1+k(y),0)})(n);if(!await ask('Delete “'+n.title+'”'+(c?' and its '+c+' sub-target'+(c>1?'s':'')+'?':'?')))return;const r=find(data.items,n.id);if(selId===n.id||find([n],selId))selId=null;r.list.splice(r.list.indexOf(n),1);save();render()}
-function move(n,d){const r=find(data.items,n.id),i=r.list.indexOf(n),j=i+d;if(j<0||j>=r.list.length)return;r.list.splice(i,1);r.list.splice(j,0,n);save();render()}
+function move(n,d){const r=find(data.items,n.id),i=r.list.indexOf(n),q=$('q').value.trim().toLowerCase();let j=i+d;while(r.list[j]&&!matches(r.list[j],q,tab))j+=d; // step over rows hidden in this tab
+  if(j<0||j>=r.list.length)return;r.list.splice(i,1);r.list.splice(j,0,n);save();render()}
 function addSkill(name){name=name.trim();if(!name)return null;const ex=data.skills.find(k=>k.name.toLowerCase()===name.toLowerCase());if(ex)return ex.id;const k={id:uid(),name};data.skills.push(k);save();refreshFt();return k.id}
 function refreshFt(){const el=$('ft'),v=el.value;el.textContent='';el.add(new Option('All skills',''));data.skills.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(k=>el.add(new Option(k.name,k.id)));el.value=data.skills.some(k=>k.id===v)?v:''}
 $('ft').onchange=()=>render();

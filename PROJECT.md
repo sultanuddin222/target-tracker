@@ -9,7 +9,7 @@ It is a single-user app behind a password login, hosted on ordinary shared PHP h
 
 ## Main features
 - **Nested targets:** add, rename (double-click the title), reorder (up/down), delete (always asks for confirmation, and says how many sub-targets go with it).
-- **Statuses:** Not started, In progress, Blocked, On hold, Done. Tabs across the top filter by status and show counts. Marking a parent Done marks all children Done. A circle at the left of each row toggles Done and shows a check mark with a struck-through title.
+- **Statuses:** Not started, In progress, Blocked, On hold, Done. Tabs across the top filter by status and show counts. The first tab, **Active**, shows only targets that are not done. Done targets are listed under the **Archive** tab. The archive is only a view of `status: done`; nothing is moved or deleted in the saved data. A done parent stays in Active while any sub-target under it is still open, and an open parent is shown in Archive above its done sub-targets. Marking something Done shows a short Undo message. Marking a parent Done marks all children Done. A circle at the left of each row toggles Done and shows a check mark with a struck-through title.
 - **Progress:** parents show done/total of their leaf sub-targets with a progress bar.
 - **Details side panel:** click a row to open its panel on the right with title, status, start date, work length in days, deadline, skills, long notes, sub-target list and delete.
 - **Work dates:** deadline is automatically start date + number of days. It can be overridden by hand, and a link resets it to automatic.
